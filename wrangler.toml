@@ -1,0 +1,20 @@
+# Cloudflare Workers 設定
+# 部署前請將 database_id 換成 `wrangler d1 create fitness-training` 產生的值。
+# API_KEY 不要寫在這裡，請用 `wrangler secret put API_KEY` 設定。
+name = "fitness-training-mcp"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# 判斷「今天」與缺餐提醒所用的時區
+TIMEZONE = "Asia/Taipei"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fitness-training"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true
