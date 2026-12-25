@@ -1,6 +1,56 @@
-/** 日期工具：所有日期皆為 YYYY-MM-DD 字串，以設定的時區（預設 Asia/Taipei）判斷「今天」。 */
+/**
+ * 日期工具：所有日期皆為 YYYY-MM-DD 字串，以使用者設定的時區判斷「今天」。
+ * 時區優先順序：單次查詢的 timezone 參數 → D1 user_settings.timezone → env.TIMEZONE → DEFAULT_TIMEZONE。
+ */
 
-export const DEFAULT_TIMEZONE = "Asia/Taipei";
+/** 未設定 user_settings 且未設定 env.TIMEZONE 時使用的時區。 */
+export const DEFAULT_TIMEZONE = "Australia/Brisbane";
+
+/** IANA 時區名稱的外觀（例如 Australia/Brisbane、America/Argentina/Buenos_Aires、Etc/GMT+10、UTC）。 */
+const IANA_TZ_RE = /^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)*$/;
+
+/**
+ * 驗證並正規化 IANA 時區；不合法時回傳 null。
+ * 會拒絕 "+10:00" 這類 UTC 偏移字串（請改用 IANA 名稱），並把大小寫正規化（australia/sydney → Australia/Sydney）。
+ */
+export function normalizeTimeZone(value: string): string | null {
+  const tz = value.trim();
+  if (tz.length === 0 || tz.length > 64 || !IANA_TZ_RE.test(tz)) return null;
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: tz }).resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+}
+
+export function isValidTimeZone(value: string): boolean {
+  return normalizeTimeZone(value) !== null;
+}
+
+/** 指定時區的目前當地時間 "YYYY-MM-DD HH:mm"。 */
+export function localDateTimeIn(timeZone: string, now: Date = new Date()): string {
+  const fmt = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  const p: Record<string, string> = {};
+  for (const part of fmt.formatToParts(now)) p[part.type] = part.value;
+  return `${p.year}-${p.month}-${p.day} ${String(Number(p.hour) % 24).padStart(2, "0")}:${p.minute}`;
+}
+
+/** 指定時區目前的 UTC 偏移，例如 "UTC+10:00"、"UTC+11:00"（夏令時間）、"UTC"。 */
+export function utcOffsetIn(timeZone: string, now: Date = new Date()): string {
+  const name = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" })
+    .formatToParts(now)
+    .find((p) => p.type === "timeZoneName")?.value;
+  if (!name || name === "GMT" || name === "GMT+00:00") return "UTC";
+  return name.replace(/^GMT/, "UTC");
+}
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 

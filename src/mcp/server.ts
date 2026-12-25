@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ALL_TOOLS, TOOLS_BY_NAME } from "../tools";
 import { errorResult, formatZodError, toJsonSchema, ToolUserError, type ToolContext } from "../tools/registry";
+import { resolveTimeZone } from "../tools/settings";
 import { DASHBOARD_URI, MCP_APP_MIME, renderDashboardHtml } from "../ui/dashboard-html";
 
 /** 支援的 MCP 協定版本（第一個為最新）。 */
@@ -14,9 +15,12 @@ export const SERVER_INFO = {
 };
 
 export const SERVER_INSTRUCTIONS = [
-  "個人健身與飲食追蹤工具（台灣時間 Asia/Taipei，繁體中文）。",
+  "個人健身與飲食追蹤工具（繁體中文）。「今天」以使用者設定的時區判斷（預設 Australia/Brisbane）。",
+  "• 時區：用 get_user_settings 查看、set_user_settings 設定（IANA 名稱，例如 Australia/Sydney）；只想查一次別的時區時，在日期相關工具傳 timezone 參數即可。",
   "• 飲食：log_meal 一個品項一筆；肌酸等補充品用 meal_type=supplement；營養素不確定時估算並設 is_estimated=true。",
-  "• 想看今天吃得如何用 get_daily_nutrition_summary；想看整體狀況用 get_fitness_dashboard（含互動卡片）。",
+  "• 卡片：get_fitness_dashboard 依問題選 view，不要每次都用 all：",
+  "  記完餐／問今日熱量 → view=\"nutrition\"；問訓練打卡 → view=\"workouts\"；問目標進度 → view=\"goals\"；問體重體脂／Evolt → view=\"evolt\"；",
+  "  需要兩三個主題時用 sections（例如 [\"nutrition\",\"goals\"]）；只有使用者要「整體總覽」時才用 view=\"all\"。",
   "• 刪除前請先用 list_* 工具確認 id。",
   "• 日期格式一律 YYYY-MM-DD，省略時預設今天。",
 ].join("\n");
@@ -57,7 +61,7 @@ const DASHBOARD_RESOURCE = {
   uri: DASHBOARD_URI,
   name: "fitness-dashboard",
   title: "健身總覽卡片",
-  description: "健身總覽互動卡片：今日營養進度、餐點明細、本週訓練打卡與 Evolt 趨勢圖",
+  description: "健身互動卡片：依 get_fitness_dashboard 的 view／sections 只顯示今日營養＋餐點、本週訓練打卡、健身目標或 Evolt 趨勢圖",
   mimeType: MCP_APP_MIME,
 };
 
@@ -99,7 +103,15 @@ async function callTool(params: Record<string, unknown> | undefined, ctx: ToolCo
   if (!parsed.success) return rpcResult(id, errorResult(formatZodError(parsed.error)));
 
   try {
-    return rpcResult(id, await tool.handler(parsed.data, ctx));
+    let args = parsed.data as Record<string, unknown>;
+    let override: string | undefined;
+    if (tool.timezoneOverride) {
+      const { timezone, ...rest } = args;
+      override = typeof timezone === "string" ? timezone : undefined;
+      args = rest;
+    }
+    const callCtx = await resolveTimeZone(ctx, override);
+    return rpcResult(id, await tool.handler(args as typeof parsed.data, callCtx));
   } catch (err) {
     if (err instanceof ToolUserError) return rpcResult(id, errorResult(err.message));
     console.error(`[tool:${name}]`, err);

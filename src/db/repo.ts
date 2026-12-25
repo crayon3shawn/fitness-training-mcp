@@ -198,6 +198,17 @@ const GOAL_PATCH_COLUMNS = [
   "notes",
 ] as const satisfies readonly (keyof GoalPatch)[];
 
+/** D1 user_settings 的單一資料列。 */
+export interface UserSettings {
+  timezone: string;
+  created_at: string;
+  updated_at: string;
+}
+
+function toUserSettings(r: Row): UserSettings {
+  return { timezone: String(r.timezone), created_at: String(r.created_at), updated_at: String(r.updated_at) };
+}
+
 /** 封裝所有 D1 查詢。 */
 export class Repo {
   constructor(private readonly db: D1Database) {}
@@ -482,5 +493,32 @@ export class Repo {
     const out: EvoltReadings = {};
     for (const e of entries) if (e) out[e[0]] = e[1];
     return out;
+  }
+
+  // ---------- 使用者設定 ----------
+
+  async getUserSettings(): Promise<UserSettings | null> {
+    const row = await this.db.prepare("SELECT * FROM user_settings WHERE id = 1").first<Row>();
+    return row ? toUserSettings(row) : null;
+  }
+
+  async upsertUserSettings(s: { timezone: string }): Promise<UserSettings> {
+    const row = await this.db
+      .prepare(
+        `INSERT INTO user_settings (id, timezone) VALUES (1, ?)
+         ON CONFLICT (id) DO UPDATE SET timezone = excluded.timezone,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         RETURNING *`,
+      )
+      .bind(s.timezone)
+      .first<Row>();
+    if (!row) throw new Error("寫入使用者設定失敗");
+    return toUserSettings(row);
+  }
+
+  /** 清除使用者設定（回到 env.TIMEZONE）；回傳是否有刪除資料。 */
+  async clearUserSettings(): Promise<boolean> {
+    const res = await this.db.prepare("DELETE FROM user_settings WHERE id = 1").run();
+    return (res.meta.changes ?? 0) > 0;
   }
 }

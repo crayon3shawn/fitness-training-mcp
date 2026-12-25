@@ -6,6 +6,9 @@
  *   1. window.__FITNESS_DATA__（伺服器以 embed_html 內嵌資料時）
  *   2. MCP Apps 協定：向 host 送出 ui/initialize，接收 ui/notifications/tool-result 的 structuredContent
  *
+ * 只渲染 data.sections 指定的區塊（nutrition / workouts / goals / evolt）；
+ * 沒有 sections 時（舊版資料）顯示全部。單一區塊時使用精簡版面（.compact）。
+ *
  * 注意：client 端腳本刻意不使用反引號與模板字串，以便安全地包在 TS 模板字串中。
  */
 
@@ -112,6 +115,10 @@ th:first-child, td:first-child { text-align: left; }
 .met { color: var(--good); font-size: 12px; margin-left: 6px; }
 .empty { color: var(--text-secondary); padding: 8px 0; }
 .loading { text-align: center; color: var(--text-secondary); padding: 40px 0; }
+.wrap.compact { padding: 10px; gap: 8px; }
+.wrap.compact h1 { font-size: 16px; }
+.wrap.compact .card { padding: 12px 14px; }
+.inline-chips { margin-top: 12px; }
 `;
 
 const SCRIPT = /* js */ `
@@ -145,9 +152,9 @@ const SCRIPT = /* js */ `
   function r(v, d) { var f = Math.pow(10, d || 0); return Math.round(v * f) / f; }
   function signed(v, d) { var x = r(v, d); return x === 0 ? "±0" : (x > 0 ? "+" + x : String(x)); }
 
-  function renderNutrition(n) {
+  function renderNutrition(n, inlineReminders) {
     var kcal = n.progress.kcal;
-    var card = h("section", { class: "card" }, [h("h2", { text: "今日熱量與營養素" })]);
+    var card = h("section", { class: "card", "data-section": "nutrition" }, [h("h2", { text: (n.is_today ? "今日" : n.date + " ") + "熱量與營養素" })]);
     var remain = kcal.remaining >= 0 ? "還可攝取 " + r(kcal.remaining) + " kcal" : "已超出 " + r(-kcal.remaining) + " kcal";
     card.appendChild(h("div", { class: "hero" }, [
       h("span", { class: "big num", text: String(r(kcal.consumed)) }),
@@ -169,23 +176,28 @@ const SCRIPT = /* js */ `
         ])
       ]));
     });
+    if (inlineReminders) card.appendChild(h("div", { class: "chips inline-chips" }, reminderChips(n)));
     return card;
   }
 
-  function renderReminders(n) {
+  function reminderChips(n) {
     var chips = [];
     var sup = n.supplements;
     chips.push(h("span", { class: "chip " + (sup.creatine_logged ? "ok" : "warn"), text: sup.creatine_logged ? "✓ 肌酸已記錄" : "⚠ 肌酸未記錄" }));
     if (sup.logged) chips.push(h("span", { class: "chip", text: "💊 " + sup.items.join("、") }));
     n.missing_meals.forEach(function (m) { chips.push(h("span", { class: "chip warn", text: "⚠ 尚未記錄" + m.label })); });
     if (n.estimated_count > 0) chips.push(h("span", { class: "chip", text: "≈ " + n.estimated_count + " 筆為估算" }));
-    return h("section", { class: "card" }, [h("h2", { text: "提醒" }), h("div", { class: "chips" }, chips)]);
+    return chips;
+  }
+
+  function renderReminders(n) {
+    return h("section", { class: "card", "data-section": "nutrition" }, [h("h2", { text: "提醒" }), h("div", { class: "chips" }, reminderChips(n))]);
   }
 
   function macroLine(m) { return r(m.kcal) + " kcal · P" + r(m.protein_g, 1) + " C" + r(m.carbs_g, 1) + " F" + r(m.fat_g, 1); }
 
   function renderMeals(n) {
-    var card = h("section", { class: "card" }, [h("h2", { text: (n.is_today ? "今日" : n.date + " ") + "餐點明細" })]);
+    var card = h("section", { class: "card", "data-section": "nutrition" }, [h("h2", { text: (n.is_today ? "今日" : n.date + " ") + "餐點明細" })]);
     if (!n.meals.length) { card.appendChild(h("div", { class: "empty", text: "尚無飲食紀錄" })); return card; }
     n.meals.forEach(function (g) {
       var ul = h("ul", null, g.items.map(function (it) {
@@ -203,7 +215,7 @@ const SCRIPT = /* js */ `
   }
 
   function renderWeek(w) {
-    var card = h("section", { class: "card" }, [
+    var card = h("section", { class: "card", "data-section": "workouts" }, [
       h("div", { class: "head" }, [h("h2", { text: "本週訓練打卡" }),
         h("span", { class: "small muted num", text: w.trained_days + " / 7 天 · " + w.stats.total_minutes + " 分鐘" + (w.stats.avg_rpe != null ? " · 平均 RPE " + w.stats.avg_rpe : "") })])
     ]);
@@ -232,7 +244,7 @@ const SCRIPT = /* js */ `
   }
 
   function renderGoals(goals) {
-    var card = h("section", { class: "card" }, [
+    var card = h("section", { class: "card", "data-section": "goals" }, [
       h("div", { class: "head" }, [h("h2", { text: "健身目標" }),
         h("span", { class: "small muted num", text: "進行中 " + goals.length + " 個" })])
     ]);
@@ -336,7 +348,7 @@ const SCRIPT = /* js */ `
   }
 
   function renderEvolt(e) {
-    var card = h("section", { class: "card" }, [h("h2", { text: "Evolt 身體組成趨勢" })]);
+    var card = h("section", { class: "card", "data-section": "evolt" }, [h("h2", { text: "Evolt 身體組成趨勢" })]);
     if (!e.scans.length) { card.appendChild(h("div", { class: "empty", text: "尚無 Evolt 量測紀錄" })); return card; }
     card.appendChild(h("div", { class: "charts" }, CHARTS.map(function (c) { return lineChart(e.scans, c); })));
     if (e.trend && e.trend.highlights && e.trend.highlights.length) {
@@ -353,20 +365,40 @@ const SCRIPT = /* js */ `
     return card;
   }
 
+  var ALL_SECTIONS = ["nutrition", "workouts", "goals", "evolt"];
+
+  /** 要顯示的區塊（依固定順序）；舊版資料沒有 sections 時顯示全部。 */
+  function sectionsOf(data) {
+    var wanted = Array.isArray(data.sections) && data.sections.length ? data.sections : ALL_SECTIONS;
+    return ALL_SECTIONS.filter(function (x) { return wanted.indexOf(x) >= 0; });
+  }
+
   function render(data) {
-    if (!data || !data.nutrition) return;
+    if (!data || !data.date) return;
+    var secs = sectionsOf(data);
+    var compact = secs.length === 1;
     root.textContent = "";
-    var n = data.nutrition;
+    root.setAttribute("class", "wrap" + (compact ? " compact" : ""));
+    root.setAttribute("data-sections", secs.join(","));
+    var isToday = data.is_today != null ? data.is_today : !!(data.nutrition && data.nutrition.is_today);
     root.appendChild(h("header", { class: "head" }, [
-      h("h1", { text: "💪 健身總覽" }),
-      h("span", { class: "muted small num", text: data.date + (n.is_today ? "（今天）" : "") })
+      h("h1", { text: data.title || "💪 健身總覽" }),
+      h("span", { class: "muted small num", text: data.date + (isToday ? "（今天）" : "") + (data.timezone ? " · " + data.timezone : "") })
     ]));
-    root.appendChild(renderNutrition(n));
-    root.appendChild(renderReminders(n));
-    root.appendChild(renderMeals(n));
-    root.appendChild(renderWeek(data.week));
-    if (data.goals) root.appendChild(renderGoals(data.goals));
-    root.appendChild(renderEvolt(data.evolt));
+    secs.forEach(function (sec) {
+      if (sec === "nutrition" && data.nutrition) {
+        // 單一主題時把提醒併入營養卡片，讓卡片更緊湊
+        root.appendChild(renderNutrition(data.nutrition, compact));
+        if (!compact) root.appendChild(renderReminders(data.nutrition));
+        root.appendChild(renderMeals(data.nutrition));
+      } else if (sec === "workouts" && data.week) {
+        root.appendChild(renderWeek(data.week));
+      } else if (sec === "goals" && data.goals) {
+        root.appendChild(renderGoals(data.goals));
+      } else if (sec === "evolt" && data.evolt) {
+        root.appendChild(renderEvolt(data.evolt));
+      }
+    });
     notifySize();
   }
 
@@ -410,7 +442,7 @@ export function renderDashboardHtml(data?: unknown): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>健身總覽</title>
+<title>健身卡片</title>
 <style>${STYLE}</style>
 </head>
 <body>

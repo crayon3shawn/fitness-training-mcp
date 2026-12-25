@@ -7,8 +7,9 @@ compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
-# 判斷「今天」與缺餐提醒所用的時區
-TIMEZONE = "Asia/Taipei"
+# 判斷「今天」與缺餐提醒所用的預設時區（IANA 名稱）。
+# 實際優先順序：工具參數 timezone → D1 user_settings.timezone（用 set_user_settings 設定）→ 此值
+TIMEZONE = "Australia/Brisbane"
 
 [[d1_databases]]
 binding = "DB"

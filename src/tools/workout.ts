@@ -2,7 +2,7 @@ import { z } from "zod";
 import { addDays, todayIn, weekOf } from "../domain/dates";
 import { buildWeekCheckin, computeWorkoutStats, formatWeekCheckin, formatWorkoutLine } from "../domain/workouts";
 import { defineTool, textResult, ToolUserError } from "./registry";
-import { checkRange, idSchema, limitSchema, notesSchema, optionalDate, rangeError } from "./schemas";
+import { checkRange, idSchema, limitSchema, notesSchema, optionalDate, rangeError, timezoneOverrideSchema } from "./schemas";
 
 const splitNameSchema = z
   .string({ error: "split_name 必須是字串" })
@@ -32,7 +32,9 @@ export const logWorkout = defineTool({
       .optional()
       .describe("自覺強度 RPE 1-10（可含 .5）"),
     notes: notesSchema,
+    timezone: timezoneOverrideSchema,
   }),
+  timezoneOverride: true,
   annotations: { title: "記錄訓練", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   async handler(args, ctx) {
     const today = todayIn(ctx.timeZone, ctx.now());
@@ -49,15 +51,17 @@ export const logWorkout = defineTool({
 export const listWorkouts = defineTool({
   name: "list_workouts",
   title: "列出訓練紀錄",
-  description: "列出訓練紀錄（由新到舊），附次數、總時長、平均 RPE 與各分類次數統計。未指定區間時預設最近 28 天。",
+  description: "列出訓練紀錄（由新到舊），附次數、總時長、平均 RPE 與各分類次數統計。未指定區間時預設最近 28 天。只想看本週打卡卡片時，可改用 get_fitness_dashboard 搭配 view=\"workouts\"。",
   inputSchema: z
     .object({
       start_date: optionalDate("區間起日 YYYY-MM-DD"),
       end_date: optionalDate("區間迄日 YYYY-MM-DD"),
       split_name: splitNameSchema.optional().describe("只看特定訓練分類"),
       limit: limitSchema(30, 200),
+      timezone: timezoneOverrideSchema,
     })
     .refine(checkRange, rangeError),
+  timezoneOverride: true,
   annotations: { title: "列出訓練紀錄", readOnlyHint: true, openWorldHint: false },
   async handler(args, ctx) {
     const today = todayIn(ctx.timeZone, ctx.now());
