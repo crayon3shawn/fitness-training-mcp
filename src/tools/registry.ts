@@ -1,9 +1,18 @@
 import { z } from "zod";
 import type { Repo } from "../db/repo";
 
+/** 目前生效時區的來源。 */
+export type TimeZoneSource = "override" | "user_settings" | "env" | "default";
+
 export interface ToolContext {
   repo: Repo;
+  /** 本次呼叫生效的 IANA 時區（已依優先順序解析）。 */
   timeZone: string;
+  /** timeZone 的來源：override（工具參數）/ user_settings（D1）/ env（env.TIMEZONE）/ default（程式預設）。 */
+  timeZoneSource: TimeZoneSource;
+  /** 沒有 user_settings 時的退回時區（env.TIMEZONE 或程式預設）。 */
+  fallbackTimeZone: string;
+  fallbackTimeZoneSource: Extract<TimeZoneSource, "env" | "default">;
   /** 可注入的目前時間（方便測試）。 */
   now: () => Date;
 }
@@ -40,6 +49,11 @@ export interface ToolDefinition<S extends z.ZodObject = z.ZodObject> {
   inputSchema: S;
   annotations?: ToolAnnotations;
   _meta?: Record<string, unknown>;
+  /**
+   * 為 true 時，inputSchema 含選填的 timezone 參數：伺服器會先以它覆蓋本次呼叫的 ctx.timeZone，
+   * 並在交給 handler 前移除 timezone 欄位。
+   */
+  timezoneOverride?: boolean;
   handler: (args: z.output<S>, ctx: ToolContext) => Promise<ToolResult>;
 }
 

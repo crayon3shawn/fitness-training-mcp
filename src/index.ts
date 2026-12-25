@@ -1,6 +1,6 @@
 import { authorize } from "./auth";
 import { Repo } from "./db/repo";
-import { DEFAULT_TIMEZONE } from "./domain/dates";
+import { DEFAULT_TIMEZONE, normalizeTimeZone } from "./domain/dates";
 import {
   handleJsonRpcMessage,
   JSONRPC_ERRORS,
@@ -37,7 +37,12 @@ function empty(status: number, extra: Record<string, string> = {}): Response {
 }
 
 export function createContext(env: Env, now: () => Date = () => new Date()): ToolContext {
-  return { repo: new Repo(env.DB), timeZone: env.TIMEZONE || DEFAULT_TIMEZONE, now };
+  // env.TIMEZONE 不合法時忽略，改用程式預設，避免每個工具都因 RangeError 失敗
+  const envTz = env.TIMEZONE ? normalizeTimeZone(env.TIMEZONE) : null;
+  const fallbackTimeZone = envTz ?? DEFAULT_TIMEZONE;
+  const fallbackTimeZoneSource = envTz ? "env" : "default";
+  // timeZone 會在每次 tools/call 時依 timezone 參數 → user_settings → fallback 重新解析
+  return { repo: new Repo(env.DB), timeZone: fallbackTimeZone, timeZoneSource: fallbackTimeZoneSource, fallbackTimeZone, fallbackTimeZoneSource, now };
 }
 
 /** Streamable HTTP（無狀態、僅 JSON 回應）。 */

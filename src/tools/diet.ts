@@ -22,6 +22,7 @@ import {
   optionalDate,
   positive,
   rangeError,
+  timezoneOverrideSchema,
 } from "./schemas";
 
 export async function dailySummary(ctx: ToolContext, date?: string) {
@@ -48,9 +49,9 @@ export const logMeal = defineTool({
   name: "log_meal",
   title: "記錄飲食",
   description:
-    "記錄一筆飲食或補充品（一個品項一筆）。未提供日期時預設為今天（台灣時間）。" +
+    "記錄一筆飲食或補充品（一個品項一筆）。未提供日期時預設為今天（使用者設定的時區）。" +
     "肌酸等補充品請用 meal_type=supplement。營養素不確定時請估算並設 is_estimated=true。" +
-    "回傳新紀錄 id 與當日累計達標進度。",
+    "回傳新紀錄 id 與當日累計達標進度。記完後若要顯示卡片，請用 get_fitness_dashboard 搭配 view=\"nutrition\"（只顯示今日營養＋餐點），不要開整張總覽。",
   inputSchema: z.object({
     log_date: optionalDate("日期 YYYY-MM-DD，預設今天"),
     meal_type: mealTypeSchema.describe("餐別：breakfast 早餐 / lunch 午餐 / dinner 晚餐 / snack 點心 / supplement 補充品"),
@@ -66,7 +67,9 @@ export const logMeal = defineTool({
     fat_g: nonNegative("脂肪", 1000).default(0).describe("脂肪 g"),
     is_estimated: z.boolean().default(false).describe("營養素是否為估算值"),
     notes: notesSchema,
+    timezone: timezoneOverrideSchema,
   }),
+  timezoneOverride: true,
   annotations: { title: "記錄飲食", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   async handler(args, ctx) {
     const log_date = args.log_date ?? todayIn(ctx.timeZone, ctx.now());
@@ -97,12 +100,14 @@ export const listDietLogs = defineTool({
       end_date: optionalDate("區間迄日 YYYY-MM-DD"),
       meal_type: mealTypeSchema.optional().describe("只看特定餐別"),
       limit: limitSchema(100, 500),
+      timezone: timezoneOverrideSchema,
     })
     .refine(checkRange, rangeError)
     .refine((v) => !(v.date && (v.start_date || v.end_date)), {
       message: "date 與 start_date/end_date 請擇一使用",
       path: ["date"],
     }),
+  timezoneOverride: true,
   annotations: { title: "列出飲食紀錄", readOnlyHint: true, openWorldHint: false },
   async handler(args, ctx) {
     const today = todayIn(ctx.timeZone, ctx.now());
@@ -159,8 +164,10 @@ export const getDailyNutritionSummary = defineTool({
   name: "get_daily_nutrition_summary",
   title: "每日營養摘要",
   description:
-    "取得某日（預設今天）的熱量與三大營養素達標進度、各餐明細、缺餐提醒，以及是否已記錄肌酸／補充品。",
-  inputSchema: z.object({ date: optionalDate("日期 YYYY-MM-DD，預設今天") }),
+    "取得某日（預設今天）的熱量與三大營養素達標進度、各餐明細、缺餐提醒，以及是否已記錄肌酸／補充品（純文字＋結構化資料）。" +
+    "若要同時顯示精簡的互動卡片，改用 get_fitness_dashboard 並帶 view=\"nutrition\"。",
+  inputSchema: z.object({ date: optionalDate("日期 YYYY-MM-DD，預設今天"), timezone: timezoneOverrideSchema }),
+  timezoneOverride: true,
   annotations: { title: "每日營養摘要", readOnlyHint: true, openWorldHint: false },
   async handler({ date }, ctx) {
     const summary = await dailySummary(ctx, date);
@@ -182,10 +189,12 @@ export const updateNutritionTargets = defineTool({
       fat_g: nonNegative("脂肪目標", 1000).optional().describe("脂肪目標 g"),
       effective_date: dateSchema.optional().describe("生效日 YYYY-MM-DD，預設今天"),
       notes: notesSchema,
+      timezone: timezoneOverrideSchema,
     })
     .refine((v) => [v.kcal, v.protein_g, v.carbs_g, v.fat_g].some((x) => x !== undefined), {
       message: "至少需提供 kcal、protein_g、carbs_g、fat_g 其中一項",
     }),
+  timezoneOverride: true,
   annotations: { title: "更新營養目標", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   async handler(args, ctx) {
     const effective_date = args.effective_date ?? todayIn(ctx.timeZone, ctx.now());

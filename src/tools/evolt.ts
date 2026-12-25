@@ -3,7 +3,7 @@ import { todayIn } from "../domain/dates";
 import { formatScanLine, summarizeTrend, withTrends, type TrendSummary } from "../domain/evolt";
 import { fmt, fmtSigned } from "../domain/format";
 import { defineTool, textResult, ToolUserError } from "./registry";
-import { checkRange, idSchema, limitSchema, notesSchema, optionalDate, positive, rangeError } from "./schemas";
+import { checkRange, idSchema, limitSchema, notesSchema, optionalDate, positive, rangeError, timezoneOverrideSchema } from "./schemas";
 
 function formatSummary(t: TrendSummary): string[] {
   if (!t.total_change || !t.first || !t.latest) return t.highlights.map((h) => `💡 ${h}`);
@@ -33,7 +33,9 @@ export const logEvoltScan = defineTool({
     bmr_kcal: positive("基礎代謝率", 6000).optional().describe("基礎代謝率 BMR kcal"),
     tee_kcal: positive("每日總消耗", 10000).optional().describe("每日總消耗 TEE kcal"),
     notes: notesSchema,
+    timezone: timezoneOverrideSchema,
   }),
+  timezoneOverride: true,
   annotations: { title: "記錄 Evolt 量測", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   async handler(args, ctx) {
     const scan_date = args.scan_date ?? todayIn(ctx.timeZone, ctx.now());
@@ -50,7 +52,7 @@ export const listEvoltScans = defineTool({
   name: "list_evolt_scans",
   title: "列出 Evolt 量測",
   description:
-    "列出 Evolt 360 量測（由新到舊），每筆附與前次、與首筆的體重／體脂率／骨骼肌／去脂體重／體脂肪量變化，以及整體趨勢解讀。",
+    "列出 Evolt 360 量測（由新到舊），每筆附與前次、與首筆的體重／體脂率／骨骼肌／去脂體重／體脂肪量變化，以及整體趨勢解讀（文字）。要顯示體重／體脂率／骨骼肌趨勢圖卡片時，改用 get_fitness_dashboard 搭配 view=\"evolt\"。",
   inputSchema: z
     .object({
       start_date: optionalDate("區間起日 YYYY-MM-DD"),

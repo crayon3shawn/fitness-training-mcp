@@ -19,7 +19,7 @@ import {
 } from "../domain/goals";
 import type { GoalPatch } from "../db/repo";
 import { defineTool, textResult, ToolUserError, type ToolContext } from "./registry";
-import { dateSchema, idSchema, limitSchema } from "./schemas";
+import { dateSchema, idSchema, limitSchema, timezoneOverrideSchema } from "./schemas";
 
 const titleSchema = z
   .string({ error: "title 必須是字串" })
@@ -132,12 +132,15 @@ export const listFitnessGoals = defineTool({
   title: "列出健身目標",
   description:
     "列出健身目標（進行中優先，再依目標日期排序），可依 status、category 篩選。每個目標自動計算 progress_pct（0～100）、" +
-    "距離目標差距與剩餘天數；綁定 Evolt 指標的目標會以最新 Evolt 數值為目前值，並以 current_source=\"evolt\" 標示來源。",
+    "距離目標差距與剩餘天數；綁定 Evolt 指標的目標會以最新 Evolt 數值為目前值，並以 current_source=\"evolt\" 標示來源。" +
+    "只想看進行中目標的進度條卡片時，可改用 get_fitness_dashboard 搭配 view=\"goals\"。",
   inputSchema: z.object({
     status: statusSchema.optional().describe("只看特定狀態（預設全部）"),
     category: categorySchema.optional().describe("只看特定分類"),
     limit: limitSchema(50, 200),
+    timezone: timezoneOverrideSchema,
   }),
+  timezoneOverride: true,
   annotations: { title: "列出健身目標", readOnlyHint: true, openWorldHint: false },
   async handler(args, ctx) {
     const goals = sortGoals(await goalsWithProgress(ctx, await ctx.repo.listGoals(args)));

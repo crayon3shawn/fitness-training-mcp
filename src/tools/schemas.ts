@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isValidDate } from "../domain/dates";
+import { isValidDate, normalizeTimeZone } from "../domain/dates";
 import { MEAL_TYPES } from "../domain/types";
 
 /** 中文錯誤訊息的共用 schema 片段。 */
@@ -51,3 +51,17 @@ export function checkRange(v: { start_date?: string; end_date?: string }): boole
   return !v.start_date || !v.end_date || v.start_date <= v.end_date;
 }
 export const rangeError = { message: "start_date 不可晚於 end_date", path: ["start_date"] };
+
+/** IANA 時區（驗證並正規化大小寫）。 */
+export const timeZoneSchema = z
+  .string({ error: "時區必須是字串" })
+  .trim()
+  .refine((v) => normalizeTimeZone(v) !== null, {
+    message: "時區需為合法的 IANA 名稱，例如 Australia/Brisbane、Australia/Sydney、Asia/Taipei、UTC（不接受 +10:00 這類偏移）",
+  })
+  .transform((v) => normalizeTimeZone(v)!);
+
+/** 日期相關工具的選填 timezone 參數：只覆蓋本次查詢，不會改變已儲存的設定。 */
+export const timezoneOverrideSchema = timeZoneSchema
+  .optional()
+  .describe("選填：只在本次呼叫使用的 IANA 時區（例如 Australia/Sydney），用來判斷「今天」；不會改變已儲存的時區設定（要永久變更請用 set_user_settings）");

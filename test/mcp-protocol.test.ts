@@ -24,6 +24,8 @@ const EXPECTED_TOOLS = [
   "update_fitness_goal",
   "delete_fitness_goal",
   "get_fitness_dashboard",
+  "get_user_settings",
+  "set_user_settings",
 ];
 
 describe("MCP Streamable HTTP 協定", () => {
@@ -63,7 +65,7 @@ describe("MCP Streamable HTTP 協定", () => {
     expect((await h.rpc("ping")).result).toEqual({});
   });
 
-  it("tools/list 列出全部 16 個工具，含 JSON Schema 與 annotations", async () => {
+  it("tools/list 列出全部 18 個工具，含 JSON Schema 與 annotations", async () => {
     const h = createHarness();
     const { result } = await h.rpc("tools/list");
     expect(result.tools.map((t: any) => t.name)).toEqual(EXPECTED_TOOLS);
@@ -85,6 +87,13 @@ describe("MCP Streamable HTTP 協定", () => {
     const dash = result.tools.find((t: any) => t.name === "get_fitness_dashboard");
     expect(dash._meta.ui.resourceUri).toBe("ui://fitness-dashboard");
     expect(dash.annotations.readOnlyHint).toBe(true);
+    expect(dash.inputSchema.properties.view.enum).toEqual(["all", "nutrition", "workouts", "goals", "evolt"]);
+    expect(dash.inputSchema.properties.view.default).toBe("all");
+    expect(dash.inputSchema.properties.sections.items.enum).toEqual(["nutrition", "workouts", "goals", "evolt"]);
+    expect(dash.description).toContain("不要預設每次都用 all");
+    expect(dash.inputSchema.properties.timezone.type).toBe("string");
+    const setSettings = result.tools.find((t: any) => t.name === "set_user_settings");
+    expect(setSettings.inputSchema.required).toEqual(["timezone"]);
   });
 
   it("resources/list 與 resources/read 提供 ui://fitness-dashboard", async () => {
