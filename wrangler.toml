@@ -13,7 +13,7 @@ TIMEZONE = "Asia/Taipei"
 [[d1_databases]]
 binding = "DB"
 database_name = "fitness-training"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "ff9cad1a-88f4-4585-948c-648c0bcc7564"
 migrations_dir = "migrations"
 
 [observability]
