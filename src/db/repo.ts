@@ -1,3 +1,11 @@
+import {
+  EVOLT_GOAL_METRICS,
+  type EvoltReadings,
+  type FitnessGoal,
+  type GoalCategory,
+  type GoalDirection,
+  type GoalStatus,
+} from "../domain/goals";
 import type { DietLog, EvoltScan, MealType, NutritionTarget, WorkoutLog } from "../domain/types";
 
 /** D1 不接受 undefined，統一轉成 null。 */
@@ -64,6 +72,25 @@ function toTarget(r: Row): NutritionTarget {
     fat_g: Number(r.fat_g),
     notes: (r.notes as string | null) ?? null,
     created_at: String(r.created_at),
+  };
+}
+
+function toGoal(r: Row): FitnessGoal {
+  return {
+    id: Number(r.id),
+    title: String(r.title),
+    category: r.category as GoalCategory,
+    metric_key: (r.metric_key as string | null) ?? null,
+    start_value: numOrNull(r.start_value),
+    current_value: numOrNull(r.current_value),
+    target_value: numOrNull(r.target_value),
+    unit: (r.unit as string | null) ?? null,
+    direction: r.direction as GoalDirection,
+    target_date: (r.target_date as string | null) ?? null,
+    status: r.status as GoalStatus,
+    notes: (r.notes as string | null) ?? null,
+    created_at: String(r.created_at),
+    updated_at: String(r.updated_at),
   };
 }
 
@@ -138,6 +165,38 @@ export interface NewTarget {
   fat_g: number;
   notes?: string;
 }
+
+export interface NewGoal {
+  title: string;
+  category: GoalCategory;
+  metric_key?: string | null;
+  start_value?: number | null;
+  current_value?: number | null;
+  target_value?: number | null;
+  unit?: string | null;
+  direction: GoalDirection;
+  target_date?: string | null;
+  status: GoalStatus;
+  notes?: string | null;
+}
+
+/** 可更新的目標欄位；值為 null 代表清除該欄位，undefined 代表不變。 */
+export type GoalPatch = Partial<Omit<NewGoal, "title" | "category" | "direction" | "status">> &
+  Partial<Pick<NewGoal, "title" | "category" | "direction" | "status">>;
+
+const GOAL_PATCH_COLUMNS = [
+  "title",
+  "category",
+  "metric_key",
+  "start_value",
+  "current_value",
+  "target_value",
+  "unit",
+  "direction",
+  "target_date",
+  "status",
+  "notes",
+] as const satisfies readonly (keyof GoalPatch)[];
 
 /** 封裝所有 D1 查詢。 */
 export class Repo {
@@ -321,5 +380,107 @@ export class Repo {
   async deleteWorkout(id: number): Promise<WorkoutLog | null> {
     const row = await this.db.prepare("DELETE FROM workout_logs WHERE id = ? RETURNING *").bind(id).first<Row>();
     return row ? toWorkout(row) : null;
+  }
+
+  // ---------- 健身目標 ----------
+
+  async insertGoal(g: NewGoal): Promise<FitnessGoal> {
+    const row = await this.db
+      .prepare(
+        `INSERT INTO fitness_goals
+           (title, category, metric_key, start_value, current_value, target_value, unit, direction, target_date, status, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+      )
+      .bind(
+        g.title,
+        g.category,
+        n(g.metric_key),
+        n(g.start_value),
+        n(g.current_value),
+        n(g.target_value),
+        n(g.unit),
+        g.direction,
+        n(g.target_date),
+        g.status,
+        n(g.notes),
+      )
+      .first<Row>();
+    if (!row) throw new Error("寫入健身目標失敗");
+    return toGoal(row);
+  }
+
+  async getGoal(id: number): Promise<FitnessGoal | null> {
+    const row = await this.db.prepare("SELECT * FROM fitness_goals WHERE id = ?").bind(id).first<Row>();
+    return row ? toGoal(row) : null;
+  }
+
+  async listGoals(filter: { status?: GoalStatus; category?: GoalCategory; limit?: number } = {}): Promise<FitnessGoal[]> {
+    const clauses: string[] = [];
+    const params: unknown[] = [];
+    if (filter.status) {
+      clauses.push("status = ?");
+      params.push(filter.status);
+    }
+    if (filter.category) {
+      clauses.push("category = ?");
+      params.push(filter.category);
+    }
+    params.push(filter.limit ?? 100);
+    const order = `ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 WHEN 'achieved' THEN 2 ELSE 3 END,
+      target_date IS NULL, target_date ASC, id ASC`;
+    const { results } = await this.db
+      .prepare(`SELECT * FROM fitness_goals${whereSql(clauses)} ${order} LIMIT ?`)
+      .bind(...params)
+      .all<Row>();
+    return results.map(toGoal);
+  }
+
+  /** 部分更新；回傳更新後的目標，找不到時回傳 null。 */
+  async updateGoal(id: number, patch: GoalPatch): Promise<FitnessGoal | null> {
+    const sets: string[] = [];
+    const params: unknown[] = [];
+    for (const col of GOAL_PATCH_COLUMNS) {
+      if (patch[col] === undefined) continue;
+      sets.push(`${col} = ?`);
+      params.push(patch[col]);
+    }
+    if (sets.length === 0) return this.getGoal(id);
+    sets.push("updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')");
+    params.push(id);
+    const row = await this.db
+      .prepare(`UPDATE fitness_goals SET ${sets.join(", ")} WHERE id = ? RETURNING *`)
+      .bind(...params)
+      .first<Row>();
+    return row ? toGoal(row) : null;
+  }
+
+  async deleteGoal(id: number): Promise<FitnessGoal | null> {
+    const row = await this.db.prepare("DELETE FROM fitness_goals WHERE id = ? RETURNING *").bind(id).first<Row>();
+    return row ? toGoal(row) : null;
+  }
+
+  /**
+   * 各 Evolt 指標「最新一筆有該數值」的量測（可指定截止日期）。
+   * 例如最新一筆量測沒有體脂率時，體脂率會取更早一筆有填的量測。
+   */
+  async latestEvoltReadings(asOf?: string): Promise<EvoltReadings> {
+    const entries = await Promise.all(
+      EVOLT_GOAL_METRICS.map(async (metric) => {
+        const clauses = [`${metric} IS NOT NULL`];
+        const params: unknown[] = [];
+        if (asOf) {
+          clauses.push("scan_date <= ?");
+          params.push(asOf);
+        }
+        const row = await this.db
+          .prepare(`SELECT id, scan_date, ${metric} AS value FROM evolt_scans${whereSql(clauses)} ORDER BY scan_date DESC, id DESC LIMIT 1`)
+          .bind(...params)
+          .first<Row>();
+        return row ? ([metric, { value: Number(row.value), scan_id: Number(row.id), scan_date: String(row.scan_date) }] as const) : null;
+      }),
+    );
+    const out: EvoltReadings = {};
+    for (const e of entries) if (e) out[e[0]] = e[1];
+    return out;
   }
 }

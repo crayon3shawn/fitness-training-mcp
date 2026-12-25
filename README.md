@@ -11,7 +11,7 @@
 
 ## 功能總覽
 
-### MCP Tools（12 個）
+### MCP Tools（16 個）
 
 | 類別 | 工具 | 說明 |
 |---|---|---|
@@ -26,6 +26,10 @@
 | 訓練 | `log_workout` | 記錄訓練（分類、時長、RPE 1-10），回傳本週打卡 |
 | | `list_workouts` | 列出訓練與統計（次數、總時長、平均 RPE、各分類次數），預設最近 28 天 |
 | | `delete_workout` | 依 id 刪除 |
+| 目標 | `create_fitness_goal` | 新增健身目標（分類 `body_comp`/`strength`/`habit`/`nutrition`/`other`，方向 `increase`/`decrease`/`reach`）；綁定 Evolt 指標時自動帶入起始值與單位 |
+| | `list_fitness_goals` | 依 `status`、`category` 篩選，自動計算 `progress_pct`、差距與剩餘天數；綁定 Evolt 指標者以最新量測為目前值並標示來源 |
+| | `update_fitness_goal` | 部分更新進度、目標值、狀態、目標日期、備註等（可傳 `null` 清除欄位） |
+| | `delete_fitness_goal` | 依 id 刪除 |
 | 總覽 | `get_fitness_dashboard` | 回傳互動卡片 `ui://fitness-dashboard` + 文字摘要 |
 
 所有工具都會回傳：
@@ -39,6 +43,11 @@
 - **缺餐提醒**：今天只提醒已過提醒時間的正餐（早餐 10 點、午餐 14 點、晚餐 20 點後），過去日期提醒所有缺少的正餐。
 - **肌酸偵測**：任何品項名稱含「肌酸」或 `creatine`（不分大小寫）即視為已記錄。
 - **營養目標歷史**：查詢某日時使用 `effective_date <= 該日` 的最新目標，因此改目標不會改寫過去的達標結果。
+- **健身目標進度**（`progress_pct`，0～100，四捨五入到 0.1）：
+  - 有 `start_value`：`increase`／`decrease` 為 (目前 − 起始) ÷ (目標 − 起始)，往反方向為 0%、超越目標為 100%；`reach` 為 1 − |目標 − 目前| ÷ |目標 − 起始|（超過目標也會扣分）。
+  - 沒有 `start_value`：`increase` 為 目前 ÷ 目標、`decrease` 為 目標 ÷ 目前、`reach` 為 較小值 ÷ 較大值。
+  - 缺少目前值或目標值時為 `null`；`target_met` 依方向判斷是否已達標（達標不會自動改狀態，需以 `update_fitness_goal` 標記 `achieved`）。
+- **目標與 Evolt 連動**：`metric_key` 為 `weight_kg`／`body_fat_pct`／`skeletal_muscle_kg`／`lean_body_mass_kg` 時，目前值取「最新一筆有該數值」的 Evolt 量測（`current_source: "evolt"`，附 `evolt_scan`），優先於手動 `current_value`；沒有量測時退回 `current_value`（`current_source: "manual"`）。
 - **Evolt 趨勢**：每筆附 `change_from_previous`（前一筆）與 `change_from_first`（全部紀錄的第一筆），指標包含體重、體脂率、骨骼肌、去脂體重、體脂肪量（體重 × 體脂率）。
 
 ### MCP App 卡片
@@ -50,6 +59,7 @@
 - 提醒：肌酸、缺餐、估算筆數
 - 今日餐點明細（依餐別）
 - 本週（週一～週日）訓練打卡
+- 健身目標：進行中目標的進度條、目前值／目標值（標示 Evolt 來源）、分類標籤與目標日期（過期以紅字標示）
 - Evolt 體重／體脂率／骨骼肌三張 SVG 趨勢圖（滑鼠／觸控可看每點數值），附數據表
 
 不支援 MCP Apps 的 client 可呼叫 `get_fitness_dashboard` 並帶 `embed_html: true`，結果會額外附上已內嵌資料的完整 HTML（`type: "resource"`）。
@@ -59,12 +69,12 @@
 ## 專案結構
 
 ```
-migrations/0001_init.sql   D1 資料表（nutrition_targets / diet_logs / evolt_scans / workout_logs）
+migrations/0001_init.sql   D1 資料表（nutrition_targets / diet_logs / evolt_scans / workout_logs / fitness_goals）
 src/index.ts               Worker 入口：路由、CORS、/health、/mcp
 src/auth.ts                Bearer Token 驗證（常數時間比較、未設定 API_KEY 時 fail closed）
 src/mcp/server.ts          MCP JSON-RPC：initialize / tools / resources
 src/tools/                 各工具定義（zod schema → JSON Schema）
-src/domain/                純函式：日期、營養加總與進度、Evolt 趨勢、訓練統計
+src/domain/                純函式：日期、營養加總與進度、Evolt 趨勢、訓練統計、健身目標進度
 src/db/repo.ts             D1 查詢封裝
 src/ui/dashboard-html.ts   ui://fitness-dashboard 卡片 HTML
 test/                      Vitest 測試（以 node:sqlite 模擬 D1，並套用真實 migration）

@@ -19,6 +19,10 @@ const EXPECTED_TOOLS = [
   "log_workout",
   "list_workouts",
   "delete_workout",
+  "create_fitness_goal",
+  "list_fitness_goals",
+  "update_fitness_goal",
+  "delete_fitness_goal",
   "get_fitness_dashboard",
 ];
 
@@ -59,7 +63,7 @@ describe("MCP Streamable HTTP 協定", () => {
     expect((await h.rpc("ping")).result).toEqual({});
   });
 
-  it("tools/list 列出全部 12 個工具，含 JSON Schema 與 annotations", async () => {
+  it("tools/list 列出全部 16 個工具，含 JSON Schema 與 annotations", async () => {
     const h = createHarness();
     const { result } = await h.rpc("tools/list");
     expect(result.tools.map((t: any) => t.name)).toEqual(EXPECTED_TOOLS);
@@ -73,6 +77,11 @@ describe("MCP Streamable HTTP 協定", () => {
     expect(logMeal.inputSchema.properties.meal_type.enum).toEqual(["breakfast", "lunch", "dinner", "snack", "supplement"]);
     const del = result.tools.find((t: any) => t.name === "delete_workout");
     expect(del.annotations.destructiveHint).toBe(true);
+    const goal = result.tools.find((t: any) => t.name === "create_fitness_goal");
+    expect(goal.inputSchema.required).toEqual(["title"]);
+    expect(goal.inputSchema.properties.category.enum).toEqual(["body_comp", "strength", "habit", "nutrition", "other"]);
+    expect(goal.inputSchema.properties.direction.enum).toEqual(["increase", "decrease", "reach"]);
+    expect(result.tools.find((t: any) => t.name === "delete_fitness_goal").annotations.destructiveHint).toBe(true);
     const dash = result.tools.find((t: any) => t.name === "get_fitness_dashboard");
     expect(dash._meta.ui.resourceUri).toBe("ui://fitness-dashboard");
     expect(dash.annotations.readOnlyHint).toBe(true);

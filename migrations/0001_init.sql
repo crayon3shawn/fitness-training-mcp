@@ -67,3 +67,28 @@ CREATE TABLE IF NOT EXISTS workout_logs (
   created_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE INDEX IF NOT EXISTS idx_workout_logs_date ON workout_logs (workout_date);
+
+-- 健身目標
+-- metric_key 為選填的指標代碼；若為 weight_kg / body_fat_pct / skeletal_muscle_kg / lean_body_mass_kg，
+-- 查詢時會以最新一筆有該數值的 evolt_scans 作為目前數值（優先於 current_value）。
+CREATE TABLE IF NOT EXISTS fitness_goals (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  title         TEXT    NOT NULL CHECK (length(title) > 0),
+  category      TEXT    NOT NULL DEFAULT 'other'
+                CHECK (category IN ('body_comp', 'strength', 'habit', 'nutrition', 'other')),
+  metric_key    TEXT    CHECK (metric_key IS NULL OR length(metric_key) > 0),
+  start_value   REAL,
+  current_value REAL,
+  target_value  REAL,
+  unit          TEXT,
+  direction     TEXT    NOT NULL DEFAULT 'reach'
+                CHECK (direction IN ('increase', 'decrease', 'reach')),
+  target_date   TEXT    CHECK (target_date IS NULL
+                  OR target_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  status        TEXT    NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'achieved', 'paused', 'dropped')),
+  notes         TEXT,
+  created_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS idx_fitness_goals_status ON fitness_goals (status, category);

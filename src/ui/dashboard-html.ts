@@ -95,6 +95,21 @@ summary { cursor: pointer; color: var(--text-secondary); font-size: 12px; }
 table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; }
 th, td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--border); }
 th:first-child, td:first-child { text-align: left; }
+.goal { border-top: 1px solid var(--border); padding: 10px 0; }
+.goal-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.goal-title { display: flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; }
+.goal-title .t { overflow-wrap: anywhere; }
+.tag { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 8px; border: 1px solid currentColor; flex: none; }
+.tag.body_comp { color: var(--c-kcal); }
+.tag.strength { color: var(--c-protein); }
+.tag.habit { color: var(--c-carbs); }
+.tag.nutrition { color: var(--c-fat); }
+.tag.other { color: var(--text-secondary); }
+.goal .track { margin: 6px 0 4px; }
+.goal-meta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.src { font-size: 11px; color: var(--text-secondary); margin-left: 4px; }
+.due.overdue { color: var(--critical); }
+.met { color: var(--good); font-size: 12px; margin-left: 6px; }
 .empty { color: var(--text-secondary); padding: 8px 0; }
 .loading { text-align: center; color: var(--text-secondary); padding: 40px 0; }
 `;
@@ -203,6 +218,51 @@ const SCRIPT = /* js */ `
     return card;
   }
 
+  var GOAL_CATEGORIES = { body_comp: "體態", strength: "肌力", habit: "習慣", nutrition: "飲食", other: "其他" };
+  var GOAL_DIRECTIONS = { increase: "增加至", decrease: "減少至", reach: "達到" };
+
+  function withUnit(v, unit) { return v == null ? "—" : String(r(v, 2)) + (unit ? " " + unit : ""); }
+
+  function dueText(g) {
+    if (!g.target_date) return null;
+    var d = g.days_left;
+    if (d > 0) return { text: "目標日 " + g.target_date + " · 剩 " + d + " 天", overdue: false };
+    if (d === 0) return { text: "目標日 " + g.target_date + " · 今天到期", overdue: false };
+    return { text: "目標日 " + g.target_date + " · 已過 " + (-d) + " 天", overdue: true };
+  }
+
+  function renderGoals(goals) {
+    var card = h("section", { class: "card" }, [
+      h("div", { class: "head" }, [h("h2", { text: "健身目標" }),
+        h("span", { class: "small muted num", text: "進行中 " + goals.length + " 個" })])
+    ]);
+    if (!goals.length) { card.appendChild(h("div", { class: "empty", text: "尚無進行中的目標" })); return card; }
+    goals.forEach(function (g) {
+      var pct = g.progress_pct == null ? null : Math.max(0, Math.min(100, g.progress_pct));
+      var label = g.title + "，" + (pct == null ? "尚無進度" : "進度 " + r(pct, 1) + "%");
+      var cur = h("span", { class: "num" }, [
+        "目前 " + withUnit(g.effective_current_value, g.unit),
+        g.current_source === "evolt" && g.evolt_scan ? h("span", { class: "src", text: "Evolt " + g.evolt_scan.scan_date.slice(5) }) : null,
+        g.target_value != null ? " → " + GOAL_DIRECTIONS[g.direction] + " " + withUnit(g.target_value, g.unit) : null
+      ]);
+      var due = dueText(g);
+      card.appendChild(h("div", { class: "goal", role: "group", "aria-label": label }, [
+        h("div", { class: "goal-head" }, [
+          h("span", { class: "goal-title" }, [h("span", { class: "tag " + g.category, text: GOAL_CATEGORIES[g.category] || g.category }), h("span", { class: "t", text: g.title })]),
+          h("span", { class: "num small" }, [
+            pct == null ? "—" : r(pct, 1) + "%",
+            g.target_met ? h("span", { class: "met", text: "✓ 已達標" }) : null
+          ])
+        ]),
+        h("div", { class: "track", role: "img", "aria-label": label }, pct == null ? [] : [
+          h("div", { class: "fill", style: "width:" + pct + "%;background:" + (g.target_met ? "var(--good)" : "var(--c-kcal)") })
+        ]),
+        h("div", { class: "goal-meta" }, [cur, due ? h("span", { class: "due num" + (due.overdue ? " overdue" : ""), text: due.text }) : null])
+      ]));
+    });
+    return card;
+  }
+
   var CHARTS = [
     { key: "weight_kg", label: "體重", unit: "kg", color: "var(--c-kcal)" },
     { key: "body_fat_pct", label: "體脂率", unit: "%", color: "var(--c-protein)" },
@@ -305,6 +365,7 @@ const SCRIPT = /* js */ `
     root.appendChild(renderReminders(n));
     root.appendChild(renderMeals(n));
     root.appendChild(renderWeek(data.week));
+    if (data.goals) root.appendChild(renderGoals(data.goals));
     root.appendChild(renderEvolt(data.evolt));
     notifySize();
   }
