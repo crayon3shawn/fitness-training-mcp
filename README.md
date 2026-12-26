@@ -1,9 +1,10 @@
 # Fitness Training MCP App
 
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE) [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020.svg?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/) [![Tests: 136 passing](https://img.shields.io/badge/Tests-136%20passing-brightgreen.svg)](#highlights)
+
 A remote **Model Context Protocol (MCP) server** for personal fitness tracking, running on **Cloudflare Workers + D1**. Connect it to any MCP client (Grok, Claude, MCP Inspector, …) and log workouts, meals, Evolt 360 body-composition scans and fitness goals in plain conversation. It answers with an **interactive dashboard card** (MCP Apps `ui://` resource).
 
-![Dashboard demo](docs/demo.png)
-<!-- TODO: add a screenshot at docs/demo.png -->
+![Fitness Training MCP Demo](docs/demo.png)
 
 ## Highlights
 
@@ -117,3 +118,8 @@ Then point your MCP client at:
 Health check: `GET /health` (no auth required).
 
 To change the schema later, add `migrations/000N_*.sql` and run `wrangler d1 migrations apply`.
+
+## License
+
+Licensed under [MITNC-1.1 (MIT + No Capture)](LICENSE), a source-available license
+(not OSI-approved open source). See the [official MITNC-1.1 text](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE).
