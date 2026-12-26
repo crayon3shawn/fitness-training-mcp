@@ -10,7 +10,11 @@
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run test"
+    "check": "npm run typecheck && npm run test",
+    "setup": "node scripts/setup-local.mjs",
+    "preflight": "node scripts/preflight.mjs",
+    "predeploy": "npm run preflight",
+    "predev": "node scripts/preflight.mjs --local"
   },
   "repository": {
     "type": "git",

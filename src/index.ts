@@ -25,6 +25,10 @@ const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Max-Age": "86400",
 };
 
+/** 單次請求 body 上限（bytes）與 JSON-RPC batch 筆數上限，避免單一請求灌爆 D1。 */
+export const MAX_BODY_BYTES = 64 * 1024;
+export const MAX_BATCH_SIZE = 20;
+
 function json(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -63,15 +67,27 @@ export async function handleMcp(request: Request, ctx: ToolContext): Promise<Res
     return json(rpcError(null, JSONRPC_ERRORS.INVALID_REQUEST, "Content-Type 必須是 application/json"), 415);
   }
 
+  const declaredLength = Number(request.headers.get("Content-Length") ?? "0");
+  if (declaredLength > MAX_BODY_BYTES) {
+    return json(rpcError(null, JSONRPC_ERRORS.INVALID_REQUEST, `Request body 超過 ${MAX_BODY_BYTES} bytes`), 413);
+  }
+
   let body: unknown;
   try {
-    body = await request.json();
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+      return json(rpcError(null, JSONRPC_ERRORS.INVALID_REQUEST, `Request body 超過 ${MAX_BODY_BYTES} bytes`), 413);
+    }
+    body = JSON.parse(raw);
   } catch {
     return json(rpcError(null, JSONRPC_ERRORS.PARSE_ERROR, "Parse error"), 400);
   }
 
   if (Array.isArray(body)) {
     if (body.length === 0) return json(rpcError(null, JSONRPC_ERRORS.INVALID_REQUEST, "Invalid Request"), 400);
+    if (body.length > MAX_BATCH_SIZE) {
+      return json(rpcError(null, JSONRPC_ERRORS.INVALID_REQUEST, `Batch 最多 ${MAX_BATCH_SIZE} 筆`), 400);
+    }
     const responses = (await Promise.all(body.map((m) => handleJsonRpcMessage(m, ctx)))).filter(
       (r): r is JsonRpcResponse => r !== null,
     );
