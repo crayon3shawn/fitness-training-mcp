@@ -14,7 +14,7 @@ TIMEZONE = "Australia/Brisbane"
 [[d1_databases]]
 binding = "DB"
 database_name = "fitness-training"
-database_id = "ff9cad1a-88f4-4585-948c-648c0bcc7564"
+database_id = "<YOUR_D1_DATABASE_ID>"  # from `wrangler d1 create fitness-training`
 migrations_dir = "migrations"
 
 [observability]
