@@ -1,21 +1,21 @@
 /**
- * MCP App 互動卡片：ui://fitness-dashboard
+ * MCP App interactive card: ui://fitness-dashboard
  *
- * 單一自包含 HTML（無外部 CDN／字型／圖片），深色高對比。
- * 資料來源（依序）：
- *   1. window.__FITNESS_DATA__（伺服器以 embed_html 內嵌資料時）
- *   2. MCP Apps 協定：向 host 送出 ui/initialize，接收 ui/notifications/tool-result 的 structuredContent
+ * A single self-contained HTML page (no external CDN / fonts / images), dark high-contrast theme.
+ * Data sources (in order):
+ *   1. window.__FITNESS_DATA__ (when the server inlines data via embed_html)
+ *   2. MCP Apps protocol: send ui/initialize to the host, receive structuredContent via ui/notifications/tool-result
  *
- * 只渲染 data.sections 指定的區塊（nutrition / workouts / goals / evolt）；
- * 沒有 sections 時（舊版資料）顯示全部。單一區塊時使用精簡版面（.compact）。
+ * Only renders the sections listed in data.sections (nutrition / workouts / goals / evolt);
+ * legacy data without sections renders everything. A single section uses the compact layout (.compact).
  *
- * 注意：client 端腳本刻意不使用反引號與模板字串，以便安全地包在 TS 模板字串中。
+ * Note: the client script deliberately avoids backticks and template literals so it can be safely wrapped in a TS template string.
  */
 
 export const DASHBOARD_URI = "ui://fitness-dashboard";
 export const MCP_APP_MIME = "text/html;profile=mcp-app";
 
-/** 將資料安全地嵌入 <script>（避免 </script> 或 <!-- 提前結束腳本）。 */
+/** Safely embed data in a <script> (prevents </script> or <!-- from terminating the script early). */
 export function serializeForScript(data: unknown): string {
   return JSON.stringify(data)
     .replace(/</g, "\\u003c")
@@ -35,19 +35,19 @@ const STYLE = /* css */ `
   --text-primary: #efefef;
   --text-secondary: #a8a8a8;
   --grid: #333333;
-  /* 類別色（依固定順序指派，已針對深色背景驗證） */
+  /* Categorical colors (assigned in fixed order, validated against the dark background) */
   --c-kcal: #338ced;
   --c-protein: #e76624;
   --c-carbs: #00a888;
   --c-fat: #d28e05;
-  /* 狀態色（永遠搭配圖示與文字） */
+  /* Status colors (always paired with an icon and text) */
   --good: #0aac23;
   --warning: #fbb315;
   --critical: #dc3c3d;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text-primary);
-  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", sans-serif; }
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
 .wrap { max-width: 760px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
 .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
 h1 { font-size: 18px; margin: 0; }
@@ -58,7 +58,7 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--text-secondary); font-weigh
 .num { font-variant-numeric: tabular-nums; }
 .hero { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .hero .big { font-size: 34px; font-weight: 700; line-height: 1.1; }
-.bar-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 14em; gap: 10px; align-items: center; margin-top: 10px; }
+.bar-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 14em; gap: 10px; align-items: center; margin-top: 10px; }
 .bar-row .label { display: flex; align-items: center; gap: 6px; }
 .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
 .track { position: relative; height: 10px; background: var(--surface-2); border-radius: 5px; overflow: hidden; }
@@ -125,12 +125,12 @@ const SCRIPT = /* js */ `
 (function () {
   "use strict";
   var root = document.getElementById("app");
-  var MEALS = { breakfast: "早餐", lunch: "午餐", dinner: "晚餐", snack: "點心", supplement: "補充品" };
+  var MEALS = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack", supplement: "Supplements" };
   var MACROS = [
-    { key: "kcal", label: "熱量", unit: "kcal", color: "var(--c-kcal)", d: 0 },
-    { key: "protein_g", label: "蛋白質", unit: "g", color: "var(--c-protein)", d: 1 },
-    { key: "carbs_g", label: "碳水", unit: "g", color: "var(--c-carbs)", d: 1 },
-    { key: "fat_g", label: "脂肪", unit: "g", color: "var(--c-fat)", d: 1 }
+    { key: "kcal", label: "Calories", unit: "kcal", color: "var(--c-kcal)", d: 0 },
+    { key: "protein_g", label: "Protein", unit: "g", color: "var(--c-protein)", d: 1 },
+    { key: "carbs_g", label: "Carbs", unit: "g", color: "var(--c-carbs)", d: 1 },
+    { key: "fat_g", label: "Fat", unit: "g", color: "var(--c-fat)", d: 1 }
   ];
   var SVGNS = "http://www.w3.org/2000/svg";
 
@@ -150,24 +150,26 @@ const SCRIPT = /* js */ `
     return el;
   }
   function r(v, d) { var f = Math.pow(10, d || 0); return Math.round(v * f) / f; }
+  var WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  function weekdayOf(date) { return WEEKDAYS[new Date(date + "T00:00:00Z").getUTCDay()]; }
   function signed(v, d) { var x = r(v, d); return x === 0 ? "±0" : (x > 0 ? "+" + x : String(x)); }
 
   function renderNutrition(n, inlineReminders) {
     var kcal = n.progress.kcal;
-    var card = h("section", { class: "card", "data-section": "nutrition" }, [h("h2", { text: (n.is_today ? "今日" : n.date + " ") + "熱量與營養素" })]);
-    var remain = kcal.remaining >= 0 ? "還可攝取 " + r(kcal.remaining) + " kcal" : "已超出 " + r(-kcal.remaining) + " kcal";
+    var card = h("section", { class: "card", "data-section": "nutrition" }, [h("h2", { text: (n.is_today ? "Today's " : n.date + " ") + "Calories & Macros" })]);
+    var remain = kcal.remaining >= 0 ? r(kcal.remaining) + " kcal remaining" : r(-kcal.remaining) + " kcal over";
     card.appendChild(h("div", { class: "hero" }, [
       h("span", { class: "big num", text: String(r(kcal.consumed)) }),
       h("span", { class: "muted num", text: "/ " + r(kcal.target) + " kcal" }),
-      h("span", { class: "muted small", text: "・" + remain })
+      h("span", { class: "muted small", text: "· " + remain })
     ]));
     MACROS.forEach(function (m) {
       var p = n.progress[m.key];
       var pct = Math.max(0, Math.min(100, p.pct));
       var over = p.status === "over";
-      var statusText = over ? "⚠ 超標" : (p.status === "on_track" ? "✓ 達標" : "");
+      var statusText = over ? "⚠ Over" : (p.status === "on_track" ? "✓ On track" : "");
       card.appendChild(h("div", { class: "bar-row", role: "img",
-        "aria-label": m.label + " " + r(p.consumed, m.d) + " / " + r(p.target, m.d) + " " + m.unit + "，" + p.pct + "%" }, [
+        "aria-label": m.label + " " + r(p.consumed, m.d) + " / " + r(p.target, m.d) + " " + m.unit + ", " + p.pct + "%" }, [
         h("span", { class: "label" }, [h("span", { class: "swatch", style: "background:" + m.color }), m.label]),
         h("div", { class: "track" }, [h("div", { class: "fill", style: "width:" + pct + "%;background:" + (over ? "var(--critical)" : m.color) })]),
         h("span", { class: "val num small" }, [
@@ -183,26 +185,26 @@ const SCRIPT = /* js */ `
   function reminderChips(n) {
     var chips = [];
     var sup = n.supplements;
-    chips.push(h("span", { class: "chip " + (sup.creatine_logged ? "ok" : "warn"), text: sup.creatine_logged ? "✓ 肌酸已記錄" : "⚠ 肌酸未記錄" }));
-    if (sup.logged) chips.push(h("span", { class: "chip", text: "💊 " + sup.items.join("、") }));
-    n.missing_meals.forEach(function (m) { chips.push(h("span", { class: "chip warn", text: "⚠ 尚未記錄" + m.label })); });
-    if (n.estimated_count > 0) chips.push(h("span", { class: "chip", text: "≈ " + n.estimated_count + " 筆為估算" }));
+    chips.push(h("span", { class: "chip " + (sup.creatine_logged ? "ok" : "warn"), text: sup.creatine_logged ? "✓ Creatine logged" : "⚠ Creatine not logged" }));
+    if (sup.logged) chips.push(h("span", { class: "chip", text: "💊 " + sup.items.join(", ") }));
+    n.missing_meals.forEach(function (m) { chips.push(h("span", { class: "chip warn", text: "⚠ " + (MEALS[m.meal_type] || m.label) + " not logged" })); });
+    if (n.estimated_count > 0) chips.push(h("span", { class: "chip", text: "≈ " + n.estimated_count + (n.estimated_count === 1 ? " entry" : " entries") + " estimated" }));
     return chips;
   }
 
   function renderReminders(n) {
-    return h("section", { class: "card", "data-section": "nutrition" }, [h("h2", { text: "提醒" }), h("div", { class: "chips" }, reminderChips(n))]);
+    return h("section", { class: "card", "data-section": "nutrition" }, [h("h2", { text: "Reminders" }), h("div", { class: "chips" }, reminderChips(n))]);
   }
 
   function macroLine(m) { return r(m.kcal) + " kcal · P" + r(m.protein_g, 1) + " C" + r(m.carbs_g, 1) + " F" + r(m.fat_g, 1); }
 
   function renderMeals(n) {
-    var card = h("section", { class: "card", "data-section": "nutrition" }, [h("h2", { text: (n.is_today ? "今日" : n.date + " ") + "餐點明細" })]);
-    if (!n.meals.length) { card.appendChild(h("div", { class: "empty", text: "尚無飲食紀錄" })); return card; }
+    var card = h("section", { class: "card", "data-section": "nutrition" }, [h("h2", { text: (n.is_today ? "Today's " : n.date + " ") + "Meals" })]);
+    if (!n.meals.length) { card.appendChild(h("div", { class: "empty", text: "No meals logged yet" })); return card; }
     n.meals.forEach(function (g) {
       var ul = h("ul", null, g.items.map(function (it) {
         return h("li", null, [
-          h("span", null, [h("span", { class: "name", text: it.item }), it.is_estimated ? h("span", { class: "est", text: "估" }) : null]),
+          h("span", null, [h("span", { class: "name", text: it.item }), it.is_estimated ? h("span", { class: "est", title: "Estimated", text: "est." }) : null]),
           h("span", { class: "num", text: macroLine(it) })
         ]);
       }));
@@ -216,13 +218,13 @@ const SCRIPT = /* js */ `
 
   function renderWeek(w) {
     var card = h("section", { class: "card", "data-section": "workouts" }, [
-      h("div", { class: "head" }, [h("h2", { text: "本週訓練打卡" }),
-        h("span", { class: "small muted num", text: w.trained_days + " / 7 天 · " + w.stats.total_minutes + " 分鐘" + (w.stats.avg_rpe != null ? " · 平均 RPE " + w.stats.avg_rpe : "") })])
+      h("div", { class: "head" }, [h("h2", { text: "This Week's Workouts" }),
+        h("span", { class: "small muted num", text: w.trained_days + " / 7 days · " + w.stats.total_minutes + " min" + (w.stats.avg_rpe != null ? " · avg RPE " + w.stats.avg_rpe : "") })])
     ]);
     card.appendChild(h("div", { class: "week" }, w.days.map(function (d) {
       var cls = "day" + (d.trained ? " trained" : "") + (d.is_today ? " today" : "") + (d.is_future ? " future" : "");
       return h("div", { class: cls, title: d.date }, [
-        h("div", { class: "wd", text: "週" + d.weekday }),
+        h("div", { class: "wd", text: weekdayOf(d.date) }),
         h("div", { class: "mark", text: d.trained ? "✅" : (d.is_future ? "·" : "—") }),
         h("div", { class: "sp", text: d.splits.join("/") })
       ]);
@@ -230,30 +232,30 @@ const SCRIPT = /* js */ `
     return card;
   }
 
-  var GOAL_CATEGORIES = { body_comp: "體態", strength: "肌力", habit: "習慣", nutrition: "飲食", other: "其他" };
-  var GOAL_DIRECTIONS = { increase: "增加至", decrease: "減少至", reach: "達到" };
+  var GOAL_CATEGORIES = { body_comp: "Body", strength: "Strength", habit: "Habit", nutrition: "Nutrition", other: "Other" };
+  var GOAL_DIRECTIONS = { increase: "increase to", decrease: "decrease to", reach: "reach" };
 
   function withUnit(v, unit) { return v == null ? "—" : String(r(v, 2)) + (unit ? " " + unit : ""); }
 
   function dueText(g) {
     if (!g.target_date) return null;
     var d = g.days_left;
-    if (d > 0) return { text: "目標日 " + g.target_date + " · 剩 " + d + " 天", overdue: false };
-    if (d === 0) return { text: "目標日 " + g.target_date + " · 今天到期", overdue: false };
-    return { text: "目標日 " + g.target_date + " · 已過 " + (-d) + " 天", overdue: true };
+    if (d > 0) return { text: "Due " + g.target_date + " · " + d + (d === 1 ? " day" : " days") + " left", overdue: false };
+    if (d === 0) return { text: "Due " + g.target_date + " · due today", overdue: false };
+    return { text: "Due " + g.target_date + " · " + (-d) + (d === -1 ? " day" : " days") + " overdue", overdue: true };
   }
 
   function renderGoals(goals) {
     var card = h("section", { class: "card", "data-section": "goals" }, [
-      h("div", { class: "head" }, [h("h2", { text: "健身目標" }),
-        h("span", { class: "small muted num", text: "進行中 " + goals.length + " 個" })])
+      h("div", { class: "head" }, [h("h2", { text: "Fitness Goals" }),
+        h("span", { class: "small muted num", text: goals.length + " active" })])
     ]);
-    if (!goals.length) { card.appendChild(h("div", { class: "empty", text: "尚無進行中的目標" })); return card; }
+    if (!goals.length) { card.appendChild(h("div", { class: "empty", text: "No active goals yet" })); return card; }
     goals.forEach(function (g) {
       var pct = g.progress_pct == null ? null : Math.max(0, Math.min(100, g.progress_pct));
-      var label = g.title + "，" + (pct == null ? "尚無進度" : "進度 " + r(pct, 1) + "%");
+      var label = g.title + ", " + (pct == null ? "no progress yet" : "progress " + r(pct, 1) + "%");
       var cur = h("span", { class: "num" }, [
-        "目前 " + withUnit(g.effective_current_value, g.unit),
+        "Current " + withUnit(g.effective_current_value, g.unit),
         g.current_source === "evolt" && g.evolt_scan ? h("span", { class: "src", text: "Evolt " + g.evolt_scan.scan_date.slice(5) }) : null,
         g.target_value != null ? " → " + GOAL_DIRECTIONS[g.direction] + " " + withUnit(g.target_value, g.unit) : null
       ]);
@@ -263,7 +265,7 @@ const SCRIPT = /* js */ `
           h("span", { class: "goal-title" }, [h("span", { class: "tag " + g.category, text: GOAL_CATEGORIES[g.category] || g.category }), h("span", { class: "t", text: g.title })]),
           h("span", { class: "num small" }, [
             pct == null ? "—" : r(pct, 1) + "%",
-            g.target_met ? h("span", { class: "met", text: "✓ 已達標" }) : null
+            g.target_met ? h("span", { class: "met", text: "✓ Target met" }) : null
           ])
         ]),
         h("div", { class: "track", role: "img", "aria-label": label }, pct == null ? [] : [
@@ -276,21 +278,21 @@ const SCRIPT = /* js */ `
   }
 
   var CHARTS = [
-    { key: "weight_kg", label: "體重", unit: "kg", color: "var(--c-kcal)" },
-    { key: "body_fat_pct", label: "體脂率", unit: "%", color: "var(--c-protein)" },
-    { key: "skeletal_muscle_kg", label: "骨骼肌", unit: "kg", color: "var(--c-carbs)" }
+    { key: "weight_kg", label: "Weight", unit: "kg", color: "var(--c-kcal)" },
+    { key: "body_fat_pct", label: "Body fat", unit: "%", color: "var(--c-protein)" },
+    { key: "skeletal_muscle_kg", label: "Skeletal muscle", unit: "kg", color: "var(--c-carbs)" }
   ];
 
   function lineChart(scans, cfg) {
     var pts = scans.filter(function (x) { return x[cfg.key] != null; }).map(function (x) { return { date: x.scan_date, v: x[cfg.key] }; });
     var box = h("div", { class: "chart" });
     var latest = pts.length ? pts[pts.length - 1] : null;
-    var delta = pts.length > 1 ? signed(latest.v - pts[0].v, 2) + " " + cfg.unit + " 較首筆" : "";
+    var delta = pts.length > 1 ? signed(latest.v - pts[0].v, 2) + " " + cfg.unit + " since first scan" : "";
     box.appendChild(h("div", { class: "chart-title" }, [
       h("span", null, [h("span", { class: "swatch", style: "background:" + cfg.color + ";margin-right:6px" }), cfg.label]),
       h("span", { class: "v num", text: latest ? r(latest.v, 2) + " " + cfg.unit : "—" })
     ]));
-    box.appendChild(h("div", { class: "small muted num", text: delta || (pts.length === 1 ? "僅一筆" : "無資料") }));
+    box.appendChild(h("div", { class: "small muted num", text: delta || (pts.length === 1 ? "Only one scan" : "No data") }));
     if (pts.length === 0) return box;
 
     var W = 240, H = 110, padL = 34, padR = 8, padT = 10, padB = 20;
@@ -301,7 +303,7 @@ const SCRIPT = /* js */ `
     var x = function (i) { return pts.length === 1 ? (padL + W - padR) / 2 : padL + (i * (W - padL - padR)) / (pts.length - 1); };
     var y = function (v) { return padT + (1 - (v - min) / (max - min)) * (H - padT - padB); };
 
-    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": cfg.label + "趨勢圖，共 " + pts.length + " 筆" });
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": cfg.label + " trend chart, " + pts.length + (pts.length === 1 ? " scan" : " scans") });
     [min + (max - min) * 0.1, (min + max) / 2, max - (max - min) * 0.1].forEach(function (gv) {
       svg.appendChild(s("line", { x1: padL, x2: W - padR, y1: y(gv), y2: y(gv), stroke: "var(--grid)", "stroke-width": 1, "stroke-dasharray": "2 3" }));
       var t = s("text", { x: padL - 4, y: y(gv) + 3, "text-anchor": "end", "font-size": 9, fill: "var(--text-secondary)" });
@@ -332,7 +334,7 @@ const SCRIPT = /* js */ `
       var cx = x(best), cy = y(pts[best].v);
       cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.setAttribute("visibility", "visible");
       focus.setAttribute("cx", cx); focus.setAttribute("cy", cy); focus.setAttribute("visibility", "visible");
-      tip.textContent = pts[best].date + "　" + r(pts[best].v, 2) + " " + cfg.unit;
+      tip.textContent = pts[best].date + "  " + r(pts[best].v, 2) + " " + cfg.unit;
       var scale = rect.width / W;
       tip.style.left = (svg.offsetLeft + cx * scale) + "px";
       tip.style.top = (svg.offsetTop + cy * scale) + "px";
@@ -348,8 +350,8 @@ const SCRIPT = /* js */ `
   }
 
   function renderEvolt(e) {
-    var card = h("section", { class: "card", "data-section": "evolt" }, [h("h2", { text: "Evolt 身體組成趨勢" })]);
-    if (!e.scans.length) { card.appendChild(h("div", { class: "empty", text: "尚無 Evolt 量測紀錄" })); return card; }
+    var card = h("section", { class: "card", "data-section": "evolt" }, [h("h2", { text: "Evolt Body Composition Trend" })]);
+    if (!e.scans.length) { card.appendChild(h("div", { class: "empty", text: "No Evolt scans yet" })); return card; }
     card.appendChild(h("div", { class: "charts" }, CHARTS.map(function (c) { return lineChart(e.scans, c); })));
     if (e.trend && e.trend.highlights && e.trend.highlights.length) {
       card.appendChild(h("div", { class: "chips", style: "margin-top:10px" }, e.trend.highlights.map(function (t) { return h("span", { class: "chip", text: t }); })));
@@ -358,8 +360,8 @@ const SCRIPT = /* js */ `
       function c(v, d) { return h("td", { class: "num", text: v == null ? "—" : String(r(v, d)) }); }
       return h("tr", null, [h("td", { text: sc.scan_date }), c(sc.weight_kg, 2), c(sc.body_fat_pct, 2), c(sc.skeletal_muscle_kg, 2), c(sc.lean_body_mass_kg, 2)]);
     });
-    card.appendChild(h("details", null, [h("summary", { text: "查看數據表" }), h("table", null, [
-      h("thead", null, [h("tr", null, ["日期", "體重 kg", "體脂 %", "骨骼肌 kg", "去脂 kg"].map(function (t) { return h("th", { text: t }); }))]),
+    card.appendChild(h("details", null, [h("summary", { text: "Show data table" }), h("table", null, [
+      h("thead", null, [h("tr", null, ["Date", "Weight kg", "Body fat %", "Skeletal muscle kg", "Lean mass kg"].map(function (t) { return h("th", { text: t }); }))]),
       h("tbody", null, rows)
     ])]));
     return card;
@@ -367,7 +369,7 @@ const SCRIPT = /* js */ `
 
   var ALL_SECTIONS = ["nutrition", "workouts", "goals", "evolt"];
 
-  /** 要顯示的區塊（依固定順序）；舊版資料沒有 sections 時顯示全部。 */
+  /** Sections to render (fixed order); legacy data without sections renders all of them. */
   function sectionsOf(data) {
     var wanted = Array.isArray(data.sections) && data.sections.length ? data.sections : ALL_SECTIONS;
     return ALL_SECTIONS.filter(function (x) { return wanted.indexOf(x) >= 0; });
@@ -382,12 +384,12 @@ const SCRIPT = /* js */ `
     root.setAttribute("data-sections", secs.join(","));
     var isToday = data.is_today != null ? data.is_today : !!(data.nutrition && data.nutrition.is_today);
     root.appendChild(h("header", { class: "head" }, [
-      h("h1", { text: data.title || "💪 健身總覽" }),
-      h("span", { class: "muted small num", text: data.date + (isToday ? "（今天）" : "") + (data.timezone ? " · " + data.timezone : "") })
+      h("h1", { text: data.title || "💪 Fitness Overview" }),
+      h("span", { class: "muted small num", text: data.date + (isToday ? " (today)" : "") + (data.timezone ? " · " + data.timezone : "") })
     ]));
     secs.forEach(function (sec) {
       if (sec === "nutrition" && data.nutrition) {
-        // 單一主題時把提醒併入營養卡片，讓卡片更緊湊
+        // With a single topic, merge reminders into the nutrition card to keep it compact
         root.appendChild(renderNutrition(data.nutrition, compact));
         if (!compact) root.appendChild(renderReminders(data.nutrition));
         root.appendChild(renderMeals(data.nutrition));
@@ -402,7 +404,7 @@ const SCRIPT = /* js */ `
     notifySize();
   }
 
-  // ---- MCP Apps 協定（host <-> iframe postMessage JSON-RPC）----
+  // ---- MCP Apps protocol (host <-> iframe postMessage JSON-RPC) ----
   var nextId = 1, initId = null;
   function post(msg) { try { window.parent.postMessage(msg, "*"); } catch (_) {} }
   function notifySize() {
@@ -411,6 +413,8 @@ const SCRIPT = /* js */ `
       params: { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight } });
   }
   window.addEventListener("message", function (ev) {
+    // Only accept messages from the host (parent) window.
+    if (ev.source !== window.parent) return;
     var m = ev.data;
     if (!m || m.jsonrpc !== "2.0") return;
     if (m.method === "ui/notifications/tool-result" && m.params) {
@@ -434,19 +438,19 @@ const SCRIPT = /* js */ `
 })();
 `;
 
-/** 產生儀表板 HTML；提供 data 時會內嵌資料（可直接獨立開啟）。 */
+/** Render the dashboard HTML; when data is provided it is inlined (the page can be opened standalone). */
 export function renderDashboardHtml(data?: unknown): string {
   const inject = data === undefined ? "" : `<script>window.__FITNESS_DATA__ = ${serializeForScript(data)};</script>`;
   return `<!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>健身卡片</title>
+<title>Fitness Dashboard</title>
 <style>${STYLE}</style>
 </head>
 <body>
-<main id="app" class="wrap"><div class="loading">載入健身資料中…</div></main>
+<main id="app" class="wrap"><div class="loading">Loading fitness data…</div></main>
 ${inject}
 <script>${SCRIPT}</script>
 </body>

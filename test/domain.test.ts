@@ -12,6 +12,7 @@ import {
   progressStatus,
   sumMacros,
 } from "../src/domain/nutrition";
+import { FALLBACK_TARGET } from "../src/db/repo";
 import type { DietLog, EvoltScan, WorkoutLog } from "../src/domain/types";
 import { buildWeekCheckin, computeWorkoutStats } from "../src/domain/workouts";
 
@@ -250,13 +251,13 @@ describe("Evolt 趨勢計算", () => {
     expect(t.scan_count).toBe(3);
     expect(t.days).toBe(61);
     expect(t.total_change!.weight_kg).toBe(-2.2);
-    expect(t.highlights.some((h) => h.includes("減脂同時維持"))).toBe(true);
-    expect(t.highlights.some((h) => h.includes("每週體重變化 -0.25"))).toBe(true);
+    expect(t.highlights.some((h) => h.includes("Losing fat while maintaining"))).toBe(true);
+    expect(t.highlights.some((h) => h.includes("weekly weight change: -0.25"))).toBe(true);
   });
 
   it("只有一筆或沒有資料時", () => {
     expect(summarizeTrend([s1]).total_change).toBeNull();
-    expect(summarizeTrend([s1]).highlights[0]).toContain("只有一筆");
+    expect(summarizeTrend([s1]).highlights[0]).toContain("Only one scan");
     expect(summarizeTrend([]).highlights).toEqual([]);
   });
 });
@@ -297,5 +298,11 @@ describe("訓練統計與打卡", () => {
     expect(c.days[3]).toMatchObject({ weekday: "四", is_today: true, trained: true, splits: ["拉", "有氧"] });
     expect(c.days[4]!.is_future).toBe(true);
     expect(c.stats.session_count).toBe(3);
+  });
+});
+
+describe("FALLBACK_TARGET", () => {
+  it("uses neutral example defaults", () => {
+    expect(FALLBACK_TARGET).toMatchObject({ kcal: 2000, protein_g: 120, carbs_g: 250, fat_g: 65 });
   });
 });

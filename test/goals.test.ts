@@ -325,7 +325,7 @@ describe("儀表板的健身目標區塊", () => {
     expect(goals.map((g: any) => g.title)).toEqual(["體重 75", "每週訓練 4 次"]);
     expect(goals[0]).toMatchObject({ progress_pct: 40, current_source: "evolt", days_left: 38, category: "body_comp" });
     expect(goals[1]).toMatchObject({ progress_pct: 75, current_source: "manual", unit: "次/週" });
-    expect(text(r)).toContain("🎯 進行中目標 2 個");
+    expect(text(r)).toContain("🎯 Active goals: 2");
     expect(text(r)).toContain("體重 75");
 
     // 檢視過去日期時，以該日之前的 Evolt 量測與剩餘天數計算

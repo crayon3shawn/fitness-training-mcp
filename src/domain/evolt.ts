@@ -149,20 +149,20 @@ export function summarizeTrend(scans: readonly EvoltScan[], first?: EvoltScan | 
       latest: latest ? { id: latest.id, scan_date: latest.scan_date } : null,
       days: 0,
       total_change: null,
-      highlights: asc.length > 0 ? ["目前只有一筆量測，再量一次就能看到趨勢"] : [],
+      highlights: asc.length > 0 ? ["Only one scan so far — scan again to see a trend"] : [],
     };
   }
   const change = diffScans(latest, base);
   const d = change.delta;
   const highlights: string[] = [];
   if (d.fat_mass_kg != null && d.skeletal_muscle_kg != null) {
-    if (d.fat_mass_kg < 0 && d.skeletal_muscle_kg >= 0) highlights.push("減脂同時維持／增加肌肉 💪");
-    else if (d.fat_mass_kg > 0 && d.skeletal_muscle_kg > 0) highlights.push("增肌期：肌肉與脂肪同步增加");
-    else if (d.skeletal_muscle_kg < 0) highlights.push("骨骼肌下降，留意蛋白質攝取與訓練量");
+    if (d.fat_mass_kg < 0 && d.skeletal_muscle_kg >= 0) highlights.push("Losing fat while maintaining/gaining muscle 💪");
+    else if (d.fat_mass_kg > 0 && d.skeletal_muscle_kg > 0) highlights.push("Bulking: muscle and fat both increasing");
+    else if (d.skeletal_muscle_kg < 0) highlights.push("Skeletal muscle is dropping — watch protein intake and training volume");
   }
   if (d.weight_kg != null && change.days >= 7) {
     const perWeek = round((d.weight_kg / change.days) * 7, 2);
-    highlights.push(`平均每週體重變化 ${fmtSigned(perWeek, 2)} kg`);
+    highlights.push(`Average weekly weight change: ${fmtSigned(perWeek, 2)} kg`);
   }
   return {
     scan_count: asc.length,

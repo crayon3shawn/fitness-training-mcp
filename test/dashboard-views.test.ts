@@ -43,10 +43,10 @@ describe("resolveSections / dashboardTitle", () => {
   });
 
   it("標題依區塊數量變化", () => {
-    expect(dashboardTitle(["nutrition"])).toBe("🍽️ 今日營養");
-    expect(dashboardTitle(["evolt"])).toBe("🧬 Evolt 身體組成");
-    expect(dashboardTitle(["nutrition", "workouts", "goals", "evolt"])).toBe("💪 健身總覽");
-    expect(dashboardTitle(["nutrition", "goals"])).toBe("💪 健身摘要（今日營養＋餐點・健身目標）");
+    expect(dashboardTitle(["nutrition"])).toBe("🍽️ Today's Nutrition");
+    expect(dashboardTitle(["evolt"])).toBe("🧬 Evolt Body Composition");
+    expect(dashboardTitle(["nutrition", "workouts", "goals", "evolt"])).toBe("💪 Fitness Overview");
+    expect(dashboardTitle(["nutrition", "goals"])).toBe("💪 Fitness Summary (Nutrition + Meals · Fitness Goals)");
   });
 });
 
@@ -58,8 +58,8 @@ describe("get_fitness_dashboard view / sections：結構化資料與文字摘要
     expect(d.view).toBe("all");
     expect(d.sections).toEqual(["nutrition", "workouts", "goals", "evolt"]);
     for (const k of ["nutrition", "week", "goals", "evolt"]) expect(d).toHaveProperty(k);
-    expect(text(r)).toContain("💪 健身總覽");
-    for (const s of ["熱量", "📆", "🎯 進行中目標", "🧬 最新 Evolt"]) expect(text(r)).toContain(s);
+    expect(text(r)).toContain("💪 Fitness Overview");
+    for (const s of ["熱量", "📆", "🎯 Active goals", "🧬 Latest Evolt"]) expect(text(r)).toContain(s);
   });
 
   it("view=nutrition：只有今日營養＋餐點", async () => {
@@ -67,15 +67,15 @@ describe("get_fitness_dashboard view / sections：結構化資料與文字摘要
     const r = await h.call("get_fitness_dashboard", { view: "nutrition" });
     const d = r.structuredContent;
     expect(d.sections).toEqual(["nutrition"]);
-    expect(d.title).toBe("🍽️ 今日營養");
+    expect(d.title).toBe("🍽️ Today's Nutrition");
     expect(d.nutrition.totals.kcal).toBe(350);
     expect(d).not.toHaveProperty("week");
     expect(d).not.toHaveProperty("goals");
     expect(d).not.toHaveProperty("evolt");
     const t = text(r);
-    expect(t).toContain("🍽️ 今日營養｜2026-12-24（今天）");
+    expect(t).toContain("🍽️ Today's Nutrition | 2026-12-24 (today)");
     expect(t).toContain("蛋餅");
-    expect(t).toContain("肌酸 已記錄");
+    expect(t).toContain("Creatine: logged");
     expect(t).not.toContain("📆");
     expect(t).not.toContain("Evolt");
     expect(t).not.toContain("🎯");
@@ -88,7 +88,7 @@ describe("get_fitness_dashboard view / sections：結構化資料與文字摘要
     expect(Object.keys(r.structuredContent)).not.toEqual(expect.arrayContaining(["nutrition"]));
     expect(r.structuredContent.goals[0]).toMatchObject({ title: "體重 75", current_source: "evolt" });
     const t = text(r);
-    expect(t).toContain("🎯 進行中目標 1 個");
+    expect(t).toContain("🎯 Active goals: 1");
     expect(t).not.toContain("熱量");
     expect(t).not.toContain("🔔");
   });
@@ -100,8 +100,8 @@ describe("get_fitness_dashboard view / sections：結構化資料與文字摘要
     expect(r.structuredContent.evolt.scans).toHaveLength(2);
     expect(r.structuredContent.nutrition).toBeUndefined();
     const t = text(r);
-    expect(t).toContain("🧬 最新 Evolt（2026-12-01）");
-    expect(t).toMatch(/較首筆：體重 -1(\.0+)? kg/);
+    expect(t).toContain("🧬 Latest Evolt (2026-12-01)");
+    expect(t).toMatch(/Since first scan: weight -1(\.0+)? kg/);
     expect(t).not.toContain("熱量");
     expect(t).not.toContain("🎯");
   });
@@ -126,9 +126,9 @@ describe("get_fitness_dashboard view / sections：結構化資料與文字摘要
     expect(d.evolt).toBeUndefined();
     expect(d.week).toBeUndefined();
     const t = text(r);
-    expect(t).toContain("健身摘要");
+    expect(t).toContain("Fitness Summary");
     expect(t.indexOf("熱量")).toBeLessThan(t.indexOf("🎯"));
-    expect(t).not.toContain("Evolt（");
+    expect(t).not.toContain("Evolt (");
   });
 
   it("拒絕不合法的 view / sections", async () => {
@@ -141,9 +141,9 @@ describe("get_fitness_dashboard view / sections：結構化資料與文字摘要
   it("沒有資料時單一區塊也能正常回傳", async () => {
     const g = await h.call("get_fitness_dashboard", { view: "goals" });
     expect(g.structuredContent.goals).toEqual([]);
-    expect(text(g)).toContain("尚無進行中的健身目標");
+    expect(text(g)).toContain("No active fitness goals yet");
     const e = await h.call("get_fitness_dashboard", { view: "evolt" });
-    expect(text(e)).toContain("尚無 Evolt");
+    expect(text(e)).toContain("No Evolt scans yet");
   });
 });
 
@@ -151,31 +151,31 @@ describe("ui://fitness-dashboard 卡片只渲染被要求的區塊", () => {
   it("view=all：渲染全部卡片（營養、提醒、餐點、訓練、目標、Evolt）", async () => {
     await seed();
     const { card } = await renderCard({});
-    expect(card.title).toBe("💪 健身總覽");
+    expect(card.title).toBe("💪 Fitness Overview");
     expect(card.cardSections).toEqual(["nutrition", "nutrition", "nutrition", "workouts", "goals", "evolt"]);
-    expect(card.cardTitles).toEqual(["今日熱量與營養素", "提醒", "今日餐點明細", "本週訓練打卡", "健身目標", "Evolt 身體組成趨勢"]);
+    expect(card.cardTitles).toEqual(["Today's Calories & Macros", "Reminders", "Today's Meals", "This Week's Workouts", "Fitness Goals", "Evolt Body Composition Trend"]);
     expect(card.root.getAttribute("class")).toBe("wrap");
   });
 
   it("view=nutrition：只有營養＋餐點兩張精簡卡片，提醒併入營養卡", async () => {
     await seed();
     const { card } = await renderCard({ view: "nutrition" });
-    expect(card.title).toBe("🍽️ 今日營養");
-    expect(card.cardTitles).toEqual(["今日熱量與營養素", "今日餐點明細"]);
+    expect(card.title).toBe("🍽️ Today's Nutrition");
+    expect(card.cardTitles).toEqual(["Today's Calories & Macros", "Today's Meals"]);
     expect(card.root.getAttribute("class")).toBe("wrap compact");
     expect(card.root.getAttribute("data-sections")).toBe("nutrition");
     expect(card.text).toContain("蛋餅");
-    expect(card.text).toContain("✓ 肌酸已記錄");
-    expect(card.text).not.toContain("本週訓練打卡");
+    expect(card.text).toContain("✓ Creatine logged");
+    expect(card.text).not.toContain("This Week's Workouts");
     expect(card.text).not.toContain("Evolt");
-    expect(card.text).not.toContain("健身目標");
+    expect(card.text).not.toContain("Fitness Goals");
   });
 
   it("view=goals：只有健身目標卡片", async () => {
     await seed();
     const { card } = await renderCard({ view: "goals" });
     expect(card.cardSections).toEqual(["goals"]);
-    expect(card.cardTitles).toEqual(["健身目標"]);
+    expect(card.cardTitles).toEqual(["Fitness Goals"]);
     expect(card.text).toContain("體重 75");
     expect(card.text).not.toContain("蛋餅");
   });
@@ -185,7 +185,7 @@ describe("ui://fitness-dashboard 卡片只渲染被要求的區塊", () => {
     const { card } = await renderCard({ view: "evolt" });
     expect(card.cardSections).toEqual(["evolt"]);
     expect(card.root.findAll((n) => n.tagName === "svg")).toHaveLength(3);
-    expect(card.text).not.toContain("熱量");
+    expect(card.text).not.toContain("Calories");
   });
 
   it("sections=[nutrition, goals]：營養、提醒、餐點與目標，不含訓練與 Evolt", async () => {
@@ -193,13 +193,13 @@ describe("ui://fitness-dashboard 卡片只渲染被要求的區塊", () => {
     const { card } = await renderCard({ sections: ["goals", "nutrition"] });
     expect(card.cardSections).toEqual(["nutrition", "nutrition", "nutrition", "goals"]);
     expect(card.root.getAttribute("class")).toBe("wrap");
-    expect(card.title).toContain("健身摘要");
+    expect(card.title).toContain("Fitness Summary");
   });
 
   it("頁首顯示日期與生效時區", async () => {
     await h.call("set_user_settings", { timezone: "Australia/Brisbane" });
     const { card } = await renderCard({ view: "workouts" });
-    expect(card.text).toContain("2026-12-24（今天） · Australia/Brisbane");
+    expect(card.text).toContain("2026-12-24 (today) · Australia/Brisbane");
   });
 
   it("舊版資料（沒有 sections）時顯示全部卡片", () => {
@@ -219,13 +219,13 @@ describe("ui://fitness-dashboard 卡片只渲染被要求的區塊", () => {
       evolt: { scans: [], trend: { highlights: [] } },
     };
     const card = runDashboardHtml(renderDashboardHtml(legacy));
-    expect(card.title).toBe("💪 健身總覽");
+    expect(card.title).toBe("💪 Fitness Overview");
     expect(card.cardSections).toEqual(["nutrition", "nutrition", "nutrition", "workouts", "goals", "evolt"]);
   });
 
   it("沒有內嵌資料時保持載入中畫面（等待 host 的 tool-result）", () => {
     const card = runDashboardHtml(renderDashboardHtml());
     expect(card.root.children).toEqual([]); // 腳本未覆寫 #app，靜態的「載入中」仍保留
-    expect(renderDashboardHtml()).toContain("載入健身資料中");
+    expect(renderDashboardHtml()).toContain("Loading fitness data");
   });
 });
