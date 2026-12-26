@@ -411,6 +411,8 @@ const SCRIPT = /* js */ `
       params: { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight } });
   }
   window.addEventListener("message", function (ev) {
+    // 只接受宿主（父視窗）送來的訊息，忽略其他 frame 或分頁
+    if (ev.source !== window.parent) return;
     var m = ev.data;
     if (!m || m.jsonrpc !== "2.0") return;
     if (m.method === "ui/notifications/tool-result" && m.params) {

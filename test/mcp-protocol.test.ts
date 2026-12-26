@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_BATCH_SIZE, MAX_BODY_BYTES } from "../src/index";
 import { createHarness, TEST_API_KEY } from "./helpers/mcp";
 
 const headers = {
@@ -166,5 +167,29 @@ describe("MCP Streamable HTTP 協定", () => {
   it("未知路徑回 404", async () => {
     const h = createHarness();
     expect((await h.request("/nope")).status).toBe(404);
+  });
+
+  it("batch 超過上限回 400，不執行任何請求", async () => {
+    const h = createHarness();
+    const batch = Array.from({ length: MAX_BATCH_SIZE + 1 }, (_, i) => ({ jsonrpc: "2.0", id: i + 1, method: "ping" }));
+    const res = await h.request("/mcp", { method: "POST", headers, body: JSON.stringify(batch) });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as any;
+    expect(body.error.code).toBe(-32600);
+  });
+
+  it("batch 剛好等於上限仍可處理", async () => {
+    const h = createHarness();
+    const batch = Array.from({ length: MAX_BATCH_SIZE }, (_, i) => ({ jsonrpc: "2.0", id: i + 1, method: "ping" }));
+    const res = await h.request("/mcp", { method: "POST", headers, body: JSON.stringify(batch) });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as unknown[]).length).toBe(MAX_BATCH_SIZE);
+  });
+
+  it("body 超過大小上限回 413", async () => {
+    const h = createHarness();
+    const big = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping", params: { pad: "x".repeat(MAX_BODY_BYTES) } });
+    const res = await h.request("/mcp", { method: "POST", headers, body: big });
+    expect(res.status).toBe(413);
   });
 });
