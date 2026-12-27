@@ -153,7 +153,7 @@ describe("ui://fitness-dashboard 卡片只渲染被要求的區塊", () => {
     const { card } = await renderCard({});
     expect(card.title).toBe("💪 Fitness Overview");
     expect(card.cardSections).toEqual(["nutrition", "nutrition", "nutrition", "workouts", "goals", "evolt"]);
-    expect(card.cardTitles).toEqual(["Today's Calories & Macros", "Reminders", "Today's Meals", "This Week's Workouts", "Fitness Goals", "Evolt Body Composition Trend"]);
+    expect(card.cardTitles).toEqual(["Today's Calories & Macros", "Reminders", "Today's Meals", "This Week's Workouts", "Fitness Goals", "Body Composition (Evolt)"]);
     expect(card.root.getAttribute("class")).toBe("wrap");
   });
 

@@ -15,7 +15,7 @@ describe("dashboard HTML", () => {
     expect(html).toContain('lang="en"');
     expect(html).toContain("color-scheme: dark");
     expect(html).toContain("This Week\'s Workouts");
-    expect(html).toContain("Evolt Body Composition Trend");
+    expect(html).toContain("Body Composition (Evolt)");
     expect(html).toContain("Fitness Goals");
   });
 
