@@ -48,10 +48,10 @@ const STYLE = /* css */ `
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text-primary);
   font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-.wrap { max-width: 760px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
-.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.wrap { max-width: 760px; margin: 0 auto; padding: 12px; display: grid; gap: 10px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
 h1 { font-size: 18px; margin: 0; }
-h2 { font-size: 14px; margin: 0 0 10px; color: var(--text-secondary); font-weight: 600; letter-spacing: .02em; }
+h2 { font-size: 14px; margin: 0 0 8px; color: var(--text-secondary); font-weight: 600; letter-spacing: .02em; }
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .muted { color: var(--text-secondary); }
 .small { font-size: 12px; }
@@ -66,11 +66,10 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--text-secondary); font-weigh
 .bar-row .val { text-align: right; white-space: nowrap; }
 .status { font-size: 12px; margin-left: 6px; }
 .status.over { color: var(--critical); }
-.status.on_track { color: var(--good); }
+.status.on_track { color: var(--text-secondary); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
 .chip.warn { border-color: var(--warning); }
-.chip.ok { border-color: var(--good); }
 .meal { border-top: 1px solid var(--border); padding: 8px 0; }
 .meal:first-of-type { border-top: 0; padding-top: 0; }
 .meal-head { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
@@ -79,8 +78,8 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--text-secondary); font-weigh
 .meal li .name { color: var(--text-primary); }
 .est { font-size: 11px; color: var(--warning); margin-left: 4px; }
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-.day { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 4px; text-align: center; min-height: 72px; }
-.day.trained { border-color: var(--good); }
+.day { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 4px; text-align: center; min-height: 60px; }
+.day.trained { background: var(--surface-1); }
 .day.today { outline: 2px solid var(--text-primary); outline-offset: -2px; }
 .day.future { opacity: .55; }
 .day .wd { font-size: 12px; color: var(--text-secondary); }
@@ -98,27 +97,23 @@ summary { cursor: pointer; color: var(--text-secondary); font-size: 12px; }
 table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; }
 th, td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--border); }
 th:first-child, td:first-child { text-align: left; }
-.goal { border-top: 1px solid var(--border); padding: 10px 0; }
+.goal { border-top: 1px solid var(--border); padding: 8px 0; }
+.goal:first-of-type { border-top: 0; padding-top: 0; }
 .goal-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .goal-title { display: flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; }
 .goal-title .t { overflow-wrap: anywhere; }
-.tag { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 8px; border: 1px solid currentColor; flex: none; }
-.tag.body_comp { color: var(--c-kcal); }
-.tag.strength { color: var(--c-protein); }
-.tag.habit { color: var(--c-carbs); }
-.tag.nutrition { color: var(--c-fat); }
-.tag.other { color: var(--text-secondary); }
+.tag { font-size: 11px; font-weight: 500; color: var(--text-secondary); flex: none; }
 .goal .track { margin: 6px 0 4px; }
 .goal-meta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
 .src { font-size: 11px; color: var(--text-secondary); margin-left: 4px; }
 .due.overdue { color: var(--critical); }
-.met { color: var(--good); font-size: 12px; margin-left: 6px; }
+.met { color: var(--text-secondary); font-size: 12px; margin-left: 6px; }
 .empty { color: var(--text-secondary); padding: 8px 0; }
 .loading { text-align: center; color: var(--text-secondary); padding: 40px 0; }
 .wrap.compact { padding: 10px; gap: 8px; }
 .wrap.compact h1 { font-size: 16px; }
 .wrap.compact .card { padding: 12px 14px; }
-.inline-chips { margin-top: 12px; }
+.inline-chips { margin-top: 10px; }
 `;
 
 const SCRIPT = /* js */ `
@@ -185,8 +180,8 @@ const SCRIPT = /* js */ `
   function reminderChips(n) {
     var chips = [];
     var sup = n.supplements;
-    chips.push(h("span", { class: "chip " + (sup.creatine_logged ? "ok" : "warn"), text: sup.creatine_logged ? "✓ Creatine logged" : "⚠ Creatine not logged" }));
-    if (sup.logged) chips.push(h("span", { class: "chip", text: "💊 " + sup.items.join(", ") }));
+    chips.push(h("span", { class: "chip" + (sup.creatine_logged ? "" : " warn"), text: sup.creatine_logged ? "✓ Creatine logged" : "⚠ Creatine not logged" }));
+    if (sup.logged) chips.push(h("span", { class: "chip", text: "Supplements: " + sup.items.join(", ") }));
     n.missing_meals.forEach(function (m) { chips.push(h("span", { class: "chip warn", text: "⚠ " + (MEALS[m.meal_type] || m.label) + " not logged" })); });
     if (n.estimated_count > 0) chips.push(h("span", { class: "chip", text: "≈ " + n.estimated_count + (n.estimated_count === 1 ? " entry" : " entries") + " estimated" }));
     return chips;
@@ -225,7 +220,7 @@ const SCRIPT = /* js */ `
       var cls = "day" + (d.trained ? " trained" : "") + (d.is_today ? " today" : "") + (d.is_future ? " future" : "");
       return h("div", { class: cls, title: d.date }, [
         h("div", { class: "wd", text: weekdayOf(d.date) }),
-        h("div", { class: "mark", text: d.trained ? "✅" : (d.is_future ? "·" : "—") }),
+        h("div", { class: "mark", text: d.trained ? "✓" : (d.is_future ? "·" : "—") }),
         h("div", { class: "sp", text: d.splits.join("/") })
       ]);
     })));
@@ -350,17 +345,17 @@ const SCRIPT = /* js */ `
   }
 
   function renderEvolt(e) {
-    var card = h("section", { class: "card", "data-section": "evolt" }, [h("h2", { text: "Evolt Body Composition Trend" })]);
+    var card = h("section", { class: "card", "data-section": "evolt" }, [h("h2", { text: "Body Composition (Evolt)" })]);
     if (!e.scans.length) { card.appendChild(h("div", { class: "empty", text: "No Evolt scans yet" })); return card; }
     card.appendChild(h("div", { class: "charts" }, CHARTS.map(function (c) { return lineChart(e.scans, c); })));
     if (e.trend && e.trend.highlights && e.trend.highlights.length) {
-      card.appendChild(h("div", { class: "chips", style: "margin-top:10px" }, e.trend.highlights.map(function (t) { return h("span", { class: "chip", text: t }); })));
+      card.appendChild(h("div", { class: "chips", style: "margin-top:8px" }, e.trend.highlights.map(function (t) { return h("span", { class: "chip", text: t }); })));
     }
     var rows = e.scans.slice().reverse().map(function (sc) {
       function c(v, d) { return h("td", { class: "num", text: v == null ? "—" : String(r(v, d)) }); }
       return h("tr", null, [h("td", { text: sc.scan_date }), c(sc.weight_kg, 2), c(sc.body_fat_pct, 2), c(sc.skeletal_muscle_kg, 2), c(sc.lean_body_mass_kg, 2)]);
     });
-    card.appendChild(h("details", null, [h("summary", { text: "Show data table" }), h("table", null, [
+    card.appendChild(h("details", null, [h("summary", { text: "Show scan data" }), h("table", null, [
       h("thead", null, [h("tr", null, ["Date", "Weight kg", "Body fat %", "Skeletal muscle kg", "Lean mass kg"].map(function (t) { return h("th", { text: t }); }))]),
       h("tbody", null, rows)
     ])]));
