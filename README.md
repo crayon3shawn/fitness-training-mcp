@@ -1,6 +1,6 @@
 # Fitness Training MCP App
 
-[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE) [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020.svg?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/) [![CI](https://github.com/crayon3shawn/fitness-training-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/crayon3shawn/fitness-training-mcp/actions/workflows/ci.yml)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE) [![CI](https://github.com/crayon3shawn/fitness-training-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/crayon3shawn/fitness-training-mcp/actions/workflows/ci.yml) [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020.svg?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/) [![Tests: 141 passing](https://img.shields.io/badge/Tests-141%20passing-brightgreen.svg)](#highlights)
 
 A remote **Model Context Protocol (MCP) server** for personal fitness tracking, running on **Cloudflare Workers + D1**. Connect it to any MCP client (Grok, Claude, MCP Inspector, …) and log workouts, meals, Evolt 360 body-composition scans and fitness goals in plain conversation. It answers with an **interactive dashboard card** (MCP Apps `ui://` resource).
 
@@ -15,7 +15,7 @@ A remote **Model Context Protocol (MCP) server** for personal fitness tracking, 
 - **Stateless Streamable HTTP** transport with Bearer-token auth (constant-time compare, fails closed), 64 KB body cap and 20-message batch limit
 - **Tested**: Vitest suite runs against the real SQL migrations through `node:sqlite`
 
-> The UI and tool messages are in Traditional Chinese. Tool names, schemas and structured output are in English.
+> The dashboard card UI is in English. Tool names, schemas and structured output are in English; some conversational tool messages are still in Traditional Chinese.
 
 ## Connect to Grok
 
@@ -166,6 +166,10 @@ Then point your MCP client at:
 - **Header:** `Authorization: Bearer <API_KEY>`
 
 Health check: `GET /health` (no auth required).
+
+### Nutrition targets
+
+The initial migration seeds one `nutrition_targets` row (2600 kcal / 150 g protein / 347 g carbs / 67 g fat). **This is only an example target**, not a recommendation: set your own with the `update_nutrition_targets` tool (for example, "set my targets to 2200 kcal, 140 g protein, 240 g carbs, 70 g fat"). If no target row exists at all, the server falls back to neutral defaults of 2000 kcal / 120 g protein / 250 g carbs / 65 g fat.
 
 To change the schema later, add `migrations/000N_*.sql` and run `wrangler d1 migrations apply`.
 

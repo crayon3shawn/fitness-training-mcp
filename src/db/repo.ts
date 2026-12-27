@@ -98,10 +98,10 @@ function toGoal(r: Row): FitnessGoal {
 export const FALLBACK_TARGET: NutritionTarget = {
   id: 0,
   effective_date: "2000-01-01",
-  kcal: 2600,
-  protein_g: 150,
-  carbs_g: 347,
-  fat_g: 67,
+  kcal: 2000,
+  protein_g: 120,
+  carbs_g: 250,
+  fat_g: 65,
   notes: "預設目標",
   created_at: "1970-01-01T00:00:00.000Z",
 };

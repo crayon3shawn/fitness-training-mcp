@@ -10,13 +10,13 @@ describe("dashboard HTML", () => {
     expect(html).not.toMatch(/@import/i);
   });
 
-  it("台灣繁體中文、深色配色", () => {
+  it("English UI, dark theme", () => {
     const html = renderDashboardHtml();
-    expect(html).toContain('lang="zh-Hant-TW"');
+    expect(html).toContain('lang="en"');
     expect(html).toContain("color-scheme: dark");
-    expect(html).toContain("本週訓練打卡");
-    expect(html).toContain("Evolt 身體組成趨勢");
-    expect(html).toContain("健身目標");
+    expect(html).toContain("This Week\'s Workouts");
+    expect(html).toContain("Evolt Body Composition Trend");
+    expect(html).toContain("Fitness Goals");
   });
 
   it("實作 MCP Apps 握手與 tool-result 監聽", () => {
@@ -25,6 +25,11 @@ describe("dashboard HTML", () => {
     expect(html).toContain("ui/notifications/initialized");
     expect(html).toContain("ui/notifications/tool-result");
     expect(html).toContain("ui/notifications/size-changed");
+  });
+
+  it("only processes postMessage events from the parent window", () => {
+    const html = renderDashboardHtml();
+    expect(html).toContain("if (ev.source !== window.parent) return;");
   });
 
   it("內嵌資料時跳脫 </script>，避免 XSS", () => {

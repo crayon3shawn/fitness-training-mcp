@@ -274,8 +274,8 @@ describe("get_fitness_dashboard", () => {
     expect(d.week.days[1]).toMatchObject({ date: "2026-12-22", trained: true, splits: ["腿"] });
     expect(d.evolt.scans.map((s: any) => s.scan_date)).toEqual(["2026-11-01", "2026-12-01"]);
     expect(d.evolt.trend.total_change.weight_kg).toBe(-1);
-    expect(text(r)).toContain("健身總覽");
-    expect(text(r)).toContain("最新 Evolt");
+    expect(text(r)).toContain("Fitness Overview");
+    expect(text(r)).toContain("Latest Evolt");
     expect(r.content).toHaveLength(1); // 預設不內嵌 HTML
   });
 
@@ -294,7 +294,7 @@ describe("get_fitness_dashboard", () => {
     const r = await h.call("get_fitness_dashboard", {});
     expect(r.isError).toBeUndefined();
     expect(r.structuredContent.evolt.scans).toEqual([]);
-    expect(text(r)).toContain("尚無 Evolt");
+    expect(text(r)).toContain("No Evolt scans yet");
   });
 
   it("檢視過去日期時不包含之後的量測", async () => {
