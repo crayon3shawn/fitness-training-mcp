@@ -1,3 +1,4 @@
+import { verifyAccessJwt } from "./access";
 import { authorize } from "./auth";
 import { Repo } from "./db/repo";
 import { DEFAULT_TIMEZONE, normalizeTimeZone } from "./domain/dates";
@@ -10,11 +11,23 @@ import {
   type JsonRpcResponse,
 } from "./mcp/server";
 import type { ToolContext } from "./tools/registry";
+import { resolveTimeZone } from "./tools/settings";
+import { buildDashboardSummary } from "./web/dashboard-api";
+import { DASHBOARD_APP_JS, DASHBOARD_CSP, renderDashboardPage } from "./web/dashboard-page";
 
 export interface Env {
   DB: D1Database;
   API_KEY?: string;
   TIMEZONE?: string;
+  /** Cloudflare Access team domain, e.g. "myteam.cloudflareaccess.com" (protects /dashboard). */
+  ACCESS_TEAM_DOMAIN?: string;
+  /** Application Audience (AUD) tag of the Access application. */
+  ACCESS_AUD?: string;
+}
+
+/** Fetch override for tests (Access certs). */
+export interface RequestOptions {
+  fetcher?: (input: string) => Promise<Response>;
 }
 
 const CORS_HEADERS: Record<string, string> = {
@@ -40,13 +53,13 @@ function empty(status: number, extra: Record<string, string> = {}): Response {
   return new Response(null, { status, headers: { ...CORS_HEADERS, ...extra } });
 }
 
-export function createContext(env: Env, now: () => Date = () => new Date()): ToolContext {
+export function createContext(env: Env, now: () => Date = () => new Date(), dashboardUrl?: string): ToolContext {
   // env.TIMEZONE 不合法時忽略，改用程式預設，避免每個工具都因 RangeError 失敗
   const envTz = env.TIMEZONE ? normalizeTimeZone(env.TIMEZONE) : null;
   const fallbackTimeZone = envTz ?? DEFAULT_TIMEZONE;
   const fallbackTimeZoneSource = envTz ? "env" : "default";
   // timeZone 會在每次 tools/call 時依 timezone 參數 → user_settings → fallback 重新解析
-  return { repo: new Repo(env.DB), timeZone: fallbackTimeZone, timeZoneSource: fallbackTimeZoneSource, fallbackTimeZone, fallbackTimeZoneSource, now };
+  return { repo: new Repo(env.DB), timeZone: fallbackTimeZone, timeZoneSource: fallbackTimeZoneSource, fallbackTimeZone, fallbackTimeZoneSource, now, dashboardUrl };
 }
 
 /** Streamable HTTP（無狀態、僅 JSON 回應）。 */
@@ -98,8 +111,49 @@ export async function handleMcp(request: Request, ctx: ToolContext): Promise<Res
   return response === null ? empty(202) : json(response);
 }
 
-export async function handleRequest(request: Request, env: Env, now?: () => Date): Promise<Response> {
+const DASHBOARD_HEADERS: Record<string, string> = {
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "X-Frame-Options": "DENY",
+  "Content-Security-Policy": DASHBOARD_CSP,
+};
+
+function dashboardResponse(body: string, contentType: string, status = 200): Response {
+  return new Response(body, { status, headers: { "Content-Type": contentType, ...DASHBOARD_HEADERS } });
+}
+
+/** Read-only web dashboard, behind Cloudflare Access (verified here too; fails closed). */
+export async function handleDashboard(
+  request: Request,
+  env: Env,
+  url: URL,
+  now: () => Date,
+  opts: RequestOptions = {},
+): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return dashboardResponse(JSON.stringify({ error: "method_not_allowed" }), "application/json; charset=utf-8", 405);
+  }
+  const access = await verifyAccessJwt(request.headers.get("Cf-Access-Jwt-Assertion"), env, { fetcher: opts.fetcher, now });
+  if (!access.ok) {
+    return dashboardResponse(JSON.stringify({ error: "forbidden" }), "application/json; charset=utf-8", 403);
+  }
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  if (path === "/dashboard") return dashboardResponse(renderDashboardPage(), "text/html; charset=utf-8");
+  if (path === "/dashboard/app.js") return dashboardResponse(DASHBOARD_APP_JS, "text/javascript; charset=utf-8");
+  if (path === "/dashboard/api/summary") {
+    const ctx = await resolveTimeZone(createContext(env, now));
+    return dashboardResponse(JSON.stringify(await buildDashboardSummary(ctx)), "application/json; charset=utf-8");
+  }
+  return dashboardResponse(JSON.stringify({ error: "not_found" }), "application/json; charset=utf-8", 404);
+}
+
+export async function handleRequest(request: Request, env: Env, now?: () => Date, opts: RequestOptions = {}): Promise<Response> {
   const url = new URL(request.url);
+
+  if (url.pathname === "/dashboard" || url.pathname.startsWith("/dashboard/")) {
+    return handleDashboard(request, env, url, now ?? (() => new Date()), opts);
+  }
 
   if (request.method === "OPTIONS") return empty(204);
 
@@ -121,7 +175,7 @@ export async function handleRequest(request: Request, env: Env, now?: () => Date
         auth.status === 401 ? { "WWW-Authenticate": `Bearer realm="${SERVER_INFO.name}"` } : {};
       return json({ error: auth.status === 401 ? "unauthorized" : "server_misconfigured", message: auth.message }, auth.status, headers);
     }
-    return handleMcp(request, createContext(env, now));
+    return handleMcp(request, createContext(env, now, `${url.origin}/dashboard`));
   }
 
   return json({ error: "not_found", message: `找不到路徑 ${url.pathname}` }, 404);

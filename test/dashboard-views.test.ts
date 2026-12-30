@@ -147,85 +147,53 @@ describe("get_fitness_dashboard view / sections：結構化資料與文字摘要
   });
 });
 
-describe("ui://fitness-dashboard 卡片只渲染被要求的區塊", () => {
-  it("view=all：渲染全部卡片（營養、提醒、餐點、訓練、目標、Evolt）", async () => {
+describe("ui://fitness-dashboard slim card", () => {
+  it("view=all: one glance card with at most 3 stats, short next-up list and the full-view link", async () => {
     await seed();
-    const { card } = await renderCard({});
-    expect(card.title).toBe("💪 Fitness Overview");
-    expect(card.cardSections).toEqual(["nutrition", "nutrition", "nutrition", "workouts", "goals", "evolt"]);
-    expect(card.cardTitles).toEqual(["Today's Calories & Macros", "Reminders", "Today's Meals", "This Week's Workouts", "Fitness Goals", "Body Composition (Evolt)"]);
-    expect(card.root.getAttribute("class")).toBe("wrap");
-  });
-
-  it("view=nutrition：只有營養＋餐點兩張精簡卡片，提醒併入營養卡", async () => {
-    await seed();
-    const { card } = await renderCard({ view: "nutrition" });
-    expect(card.title).toBe("🍽️ Today's Nutrition");
-    expect(card.cardTitles).toEqual(["Today's Calories & Macros", "Today's Meals"]);
-    expect(card.root.getAttribute("class")).toBe("wrap compact");
-    expect(card.root.getAttribute("data-sections")).toBe("nutrition");
-    expect(card.text).toContain("蛋餅");
-    expect(card.text).toContain("✓ Creatine logged");
-    expect(card.text).not.toContain("This Week's Workouts");
-    expect(card.text).not.toContain("Evolt");
-    expect(card.text).not.toContain("Fitness Goals");
-  });
-
-  it("view=goals：只有健身目標卡片", async () => {
-    await seed();
-    const { card } = await renderCard({ view: "goals" });
-    expect(card.cardSections).toEqual(["goals"]);
-    expect(card.cardTitles).toEqual(["Fitness Goals"]);
-    expect(card.text).toContain("體重 75");
+    const { result, card } = await renderCard({});
+    expect(card.cardSections).toEqual(["glance"]);
+    expect(card.title).toBe("Fitness");
+    const stats = card.root.findAll((n) => n.getAttribute("class") === "stat");
+    expect(stats.length).toBeGreaterThan(0);
+    expect(stats.length).toBeLessThanOrEqual(3);
+    expect(card.text).toContain("Sessions this week");
+    expect(card.text).toContain("1/4");
+    expect(card.text).toContain("78 kg");
+    const items = card.root.findAll((n) => n.tagName === "li");
+    expect(items.length).toBeLessThanOrEqual(5);
+    const link = card.root.findAll((n) => n.tagName === "a")[0]!;
+    expect(link.textContent).toBe("Open full view");
+    expect(link.getAttribute("href")).toBe("https://example.test/dashboard");
+    expect(result.structuredContent.glance.dashboard_url).toBe("https://example.test/dashboard");
+    // secondary sections are gone from the card
+    expect(card.root.findAll((n) => n.tagName === "svg" || n.tagName === "table" || n.tagName === "select")).toEqual([]);
     expect(card.text).not.toContain("蛋餅");
   });
 
-  it("view=evolt：只有 Evolt 趨勢卡片（含三張 SVG 圖）", async () => {
+  it("view=nutrition: still the slim card, calories only", async () => {
     await seed();
-    const { card } = await renderCard({ view: "evolt" });
-    expect(card.cardSections).toEqual(["evolt"]);
-    expect(card.root.findAll((n) => n.tagName === "svg")).toHaveLength(3);
-    expect(card.text).not.toContain("Calories");
+    const { card } = await renderCard({ view: "nutrition" });
+    expect(card.cardSections).toEqual(["glance"]);
+    expect(card.text).toContain("Calories");
+    expect(card.text).toContain("of ");
+    expect(card.text).not.toContain("Sessions this week");
   });
 
-  it("sections=[nutrition, goals]：營養、提醒、餐點與目標，不含訓練與 Evolt", async () => {
-    await seed();
-    const { card } = await renderCard({ sections: ["goals", "nutrition"] });
-    expect(card.cardSections).toEqual(["nutrition", "nutrition", "nutrition", "goals"]);
-    expect(card.root.getAttribute("class")).toBe("wrap");
-    expect(card.title).toContain("Fitness Summary");
-  });
-
-  it("頁首顯示日期與生效時區", async () => {
+  it("header shows date and effective timezone", async () => {
     await h.call("set_user_settings", { timezone: "Australia/Brisbane" });
     const { card } = await renderCard({ view: "workouts" });
     expect(card.text).toContain("2026-12-24 (today) · Australia/Brisbane");
   });
 
-  it("舊版資料（沒有 sections）時顯示全部卡片", () => {
-    const legacy = {
-      date: "2026-12-24",
-      nutrition: {
-        date: "2026-12-24",
-        is_today: true,
-        progress: Object.fromEntries(["kcal", "protein_g", "carbs_g", "fat_g"].map((k) => [k, { consumed: 0, target: 100, remaining: 100, pct: 0, status: "under" }])),
-        supplements: { logged: false, creatine_logged: false, items: [] },
-        missing_meals: [],
-        estimated_count: 0,
-        meals: [],
-      },
-      week: { trained_days: 0, stats: { total_minutes: 0, avg_rpe: null }, days: [] },
-      goals: [],
-      evolt: { scans: [], trend: { highlights: [] } },
-    };
-    const card = runDashboardHtml(renderDashboardHtml(legacy));
-    expect(card.title).toBe("💪 Fitness Overview");
-    expect(card.cardSections).toEqual(["nutrition", "nutrition", "nutrition", "workouts", "goals", "evolt"]);
+  it("ignores a non-http dashboard_url", () => {
+    const card = runDashboardHtml(renderDashboardHtml({ date: "2026-12-24", glance: { stats: [], next_up: [], dashboard_url: "javascript:alert(1)" } }));
+    expect(card.root.findAll((n) => n.tagName === "a")).toEqual([]);
+    expect(card.text).toContain("Nothing logged yet.");
   });
 
-  it("沒有內嵌資料時保持載入中畫面（等待 host 的 tool-result）", () => {
+  it("keeps the loading screen until the host sends a tool-result", () => {
     const card = runDashboardHtml(renderDashboardHtml());
-    expect(card.root.children).toEqual([]); // 腳本未覆寫 #app，靜態的「載入中」仍保留
+    expect(card.root.children).toEqual([]);
     expect(renderDashboardHtml()).toContain("Loading fitness data");
   });
 });
