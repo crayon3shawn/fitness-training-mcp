@@ -5,6 +5,7 @@ import { fmt, fmtSigned } from "../domain/format";
 import { formatGoalLine, type GoalWithProgress } from "../domain/goals";
 import { formatProgressLine, type DailyNutritionSummary } from "../domain/nutrition";
 import { MACRO_KEYS, type EvoltScan } from "../domain/types";
+import { buildGlance, type Glance } from "../domain/glance";
 import { buildWeekCheckin, formatWeekCheckin, type WeekCheckin } from "../domain/workouts";
 import { DASHBOARD_URI, MCP_APP_MIME, renderDashboardHtml } from "../ui/dashboard-html";
 import { dailySummary } from "./diet";
@@ -76,6 +77,8 @@ export interface DashboardData {
   };
   /** 進行中的健身目標（含進度）。 */
   goals?: GoalWithProgress[];
+  /** Slim in-chat card content (≤3 stats, short next-up list, link to /dashboard). */
+  glance?: Glance;
 }
 
 export interface DashboardOptions {
@@ -144,6 +147,7 @@ export async function buildDashboardData(ctx: ToolContext, opts: DashboardOption
     );
   }
   await Promise.all(tasks);
+  data.glance = buildGlance({ ...data, dashboardUrl: ctx.dashboardUrl ?? null });
   return data;
 }
 

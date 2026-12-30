@@ -91,7 +91,43 @@ Notable behaviour:
 { "name": "get_fitness_dashboard", "arguments": { "view": "nutrition", "timezone": "Australia/Sydney" } }
 ```
 
-`sections` overrides `view`. The server queries only the tables the chosen sections need. Clients without MCP Apps support can pass `embed_html: true` to receive the full HTML inline.
+`sections` overrides `view`. The server queries only the tables the chosen sections need, and the text summary covers only those sections. Clients without MCP Apps support can pass `embed_html: true` to receive the card HTML inline.
+
+The in-chat card (`ui://fitness-dashboard`) is a short summary. It shows at most three numbers (sessions this week against a target of 4, today's calories, and latest weight or the top goal), up to four "next up" lines, and an **Open full view** link to `/dashboard`. Charts, history and filters are only on the web dashboard.
+
+### Web dashboard (`/dashboard`)
+
+The Worker also serves a full, read-only dashboard at `https://<worker>.workers.dev/dashboard`. It shows:
+
+- full training history, filterable by split and date
+- weekly sessions and minutes for the last 26 weeks
+- progress by split (session count and RPE over time)
+- body metrics (weight, body-fat %, skeletal muscle) charts and a table of every scan
+- all goals, filterable by status
+- 14 days of calories
+
+The page loads its data from `GET /dashboard/api/summary` and has no write actions.
+
+**Auth.** `/dashboard` and `/dashboard/*` are protected by Cloudflare Access. The Worker also verifies the `Cf-Access-Jwt-Assertion` JWT itself: RS256, signed by a key from `https://<ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs`, with `aud` equal to `ACCESS_AUD` and an `exp` that has not passed. It fails closed. If either variable is unset, or the token is missing or invalid, the Worker returns `403`. `/mcp` still uses the API key and is not affected.
+
+Setup:
+
+1. Zero Trust dashboard → **Access → Applications → Add an application → Self-hosted**.
+2. Application domain: `fitness-training-mcp.<your-subdomain>.workers.dev`, path `dashboard` (Access also covers every path under it, including `/dashboard/api/*`). Do not cover `/mcp` or `/health`.
+3. Add an Allow policy, for example *Emails* → your address.
+4. Copy the application's **Application Audience (AUD) tag**. Your team domain is shown under **Settings → Custom pages** (`<team>.cloudflareaccess.com`).
+5. Set both values on the Worker (they are not secret, but keeping them out of git is fine too):
+
+   ```bash
+   npx wrangler secret put ACCESS_TEAM_DOMAIN   # e.g. myteam.cloudflareaccess.com
+   npx wrangler secret put ACCESS_AUD           # the AUD tag from step 4
+   ```
+
+   Alternatively add them under `[vars]` in `wrangler.toml`.
+
+### Shared look
+
+`src/ui/ui-theme.ts` holds the visual tokens shared with sub-tracker-mcp and milestones-mcp: frosted-glass surfaces over a soft gradient, light and dark themes via `prefers-color-scheme`, the system font stack and a 4 px spacing scale. Where `backdrop-filter` is unsupported, or the user has `prefers-reduced-transparency` set, surfaces fall back to solid colours so text contrast stays at WCAG AA. Copy the file as-is between repos.
 
 ### Timezone resolution
 
@@ -108,12 +144,14 @@ Only valid IANA names are accepted. Offsets such as `+10:00` are rejected.
 MCP client ──POST /mcp (Bearer)──▶ Cloudflare Worker ──▶ D1 (SQLite)
                                     │
                                     ├─ src/index.ts        routing, CORS, /health, /mcp
-                                    ├─ src/auth.ts         Bearer token auth
+                                    ├─ src/auth.ts         Bearer token auth (/mcp)
+                                    ├─ src/access.ts       Cloudflare Access JWT check (/dashboard)
+                                    ├─ src/web/            read-only /dashboard page + /dashboard/api/summary
                                     ├─ src/mcp/server.ts   JSON-RPC: initialize / tools / resources
                                     ├─ src/tools/          tool definitions (zod → JSON Schema)
                                     ├─ src/domain/         pure logic: dates, nutrition, Evolt, workouts, goals
                                     ├─ src/db/repo.ts      D1 queries
-                                    └─ src/ui/             ui://fitness-dashboard HTML card
+                                    └─ src/ui/             slim ui://fitness-dashboard card + ui-theme
 migrations/   D1 schema (nutrition_targets, diet_logs, evolt_scans, workout_logs, fitness_goals, user_settings)
 test/         Vitest (D1 emulated with node:sqlite + real migrations)
 ```

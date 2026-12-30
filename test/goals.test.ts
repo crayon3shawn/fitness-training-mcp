@@ -334,7 +334,7 @@ describe("儀表板的健身目標區塊", () => {
 
     const html = (await h.call("get_fitness_dashboard", { embed_html: true })).content[1].resource.text;
     expect(html).toContain("每週訓練 4 次");
-    expect(html).toContain("renderGoals");
+    expect(html).toContain("Open full view");
   });
 
   it("沒有目標時回傳空陣列", async () => {

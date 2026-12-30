@@ -15,6 +15,8 @@ export interface ToolContext {
   fallbackTimeZoneSource: Extract<TimeZoneSource, "env" | "default">;
   /** 可注入的目前時間（方便測試）。 */
   now: () => Date;
+  /** Absolute URL of the full read-only dashboard (GET /dashboard on this Worker). */
+  dashboardUrl?: string;
 }
 
 export interface TextContent {
